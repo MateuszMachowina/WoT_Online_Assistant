@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /css/
+Allow: /js/
+Allow: /assets/
+Disallow: /wot assistant v8.0/
+Disallow: /.env
+Disallow: /node_modules/
+
+Sitemap: https://mateuszmachowina.github.io/wot-web-assistant/sitemap.xml

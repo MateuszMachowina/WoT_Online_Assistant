@@ -1,0 +1,840 @@
+const UI = {
+    _updatingCombo: false,
+    currentAccountId: null,
+    seenTankIds: null,
+    currentNickname: null,
+    filters: {
+        search: '',
+        tiers: [],
+        types: [],
+        nations: [],
+        favOnly: false,
+        newOnly: false,
+        minBattles: 0,
+        maxBattles: 0
+    },
+    chooseFilters: {
+        tiers: [],
+        types: [],
+        nations: [],
+        favOnly: true,
+        minBattles: 0
+    },
+
+    init() {
+        this.bindEvents();
+        this.initFilterCombos();
+        this.loadStoredApiKey();
+        this.restoreLastPlayer();
+    },
+
+    bindEvents() {
+        const nickInput = document.getElementById('nickInput');
+        const syncBtn = document.getElementById('syncBtn');
+        syncBtn.addEventListener('click', () => this.handleSync(nickInput.value));
+        nickInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') this.handleSync(nickInput.value);
+        });
+
+        document.querySelectorAll('th.sortable').forEach(th => {
+            th.addEventListener('click', () => {
+                const colIdx = parseInt(th.dataset.sortCol);
+                if (!isNaN(colIdx)) this.sortTable(colIdx);
+            });
+        });
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.switchPage(btn.dataset.page));
+        });
+
+        const filterInputs = [
+            { id: 'filterSearch', event: 'input', key: 'search' },
+            { id: 'filterFav', event: 'change', key: 'favOnly' },
+            { id: 'filterNew', event: 'change', key: 'newOnly' }
+        ];
+        filterInputs.forEach(({ id, event, key }) => {
+            const el = document.getElementById(id);
+            el.addEventListener(event, () => {
+                if (key === 'favOnly') this.filters[key] = el.value === 'fav';
+                else if (key === 'newOnly') this.filters[key] = el.value === 'new';
+                else this.filters[key] = el.value;
+                if (this.currentAccountId) this.loadTankTable();
+            });
+        });
+
+        document.getElementById('filterBattles').addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (val === 'all') { this.filters.minBattles = 0; this.filters.maxBattles = 0; }
+            else if (val === 'lt50') { this.filters.minBattles = 0; this.filters.maxBattles = 49; }
+            else if (val === 'ge50') { this.filters.minBattles = 50; this.filters.maxBattles = 0; }
+            if (this.currentAccountId) this.loadTankTable();
+        });
+
+        document.querySelectorAll('.checkable-combo').forEach(combo => {
+            combo.addEventListener('change', () => this.onFilterComboChange(combo));
+        });
+
+        const chooseFilterInputs = [
+            { id: 'chooseFav', event: 'change', key: 'favOnly' }
+        ];
+        chooseFilterInputs.forEach(({ id, event, key }) => {
+            const el = document.getElementById(id);
+            el.addEventListener(event, () => {
+                if (key === 'favOnly') this.chooseFilters[key] = el.value === 'fav';
+                else this.chooseFilters[key] = el.value;
+            });
+        });
+
+        document.getElementById('chooseBattles').addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (val === 'all') { this.chooseFilters.minBattles = 0; this.chooseFilters.maxBattles = 0; }
+            else if (val === 'lt50') { this.chooseFilters.minBattles = 0; this.chooseFilters.maxBattles = 49; }
+            else if (val === 'ge50') { this.chooseFilters.minBattles = 50; this.chooseFilters.maxBattles = 0; }
+        });
+
+        document.getElementById('chooseTiers').addEventListener('change', () => this.onChooseComboChange('chooseTiers', 'tiers'));
+        document.getElementById('chooseTypes').addEventListener('change', () => this.onChooseComboChange('chooseTypes', 'types'));
+        document.getElementById('chooseNations').addEventListener('change', () => this.onChooseComboChange('chooseNations', 'nations'));
+
+        document.getElementById('chooseRandomBtn').addEventListener('click', () => this.chooseRandomTank());
+
+        document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+            const key = document.getElementById('apiKeyInput').value.trim();
+            if (!key) {
+                this.showApiKeyStatus('Wpisz klucz API', 'error');
+                return;
+            }
+            DB.setApiKey(key);
+            this.showApiKeyStatus('Klucz zapisany w przeglądarce', 'success');
+        });
+
+        document.getElementById('clearStorageBtn').addEventListener('click', () => {
+            if (confirm('Czy na pewno chcesz usunąć wszystkie dane z przeglądarki?')) {
+                STORAGE.clear();
+                location.reload();
+            }
+        });
+    },
+
+    loadStoredApiKey() {
+        const key = DB.getApiKey();
+        if (key) {
+            document.getElementById('apiKeyInput').value = key;
+            this.showApiKeyStatus('Klucz API ustawiony', 'success');
+        }
+    },
+
+    showApiKeyStatus(msg, type) {
+        const el = document.getElementById('apiKeyStatus');
+        el.textContent = msg;
+        el.className = `setting-hint ${type}`;
+    },
+
+    initFilterCombos() {
+        const tierItems = ['All Tiers', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+        const typeItems = ['All Types', 'Light Tank', 'Medium Tank', 'Heavy Tank', 'Tank Destroyer', 'Artillery'];
+        const nationItems = ['All Nations', ...CONFIG.NATION_LIST];
+
+        this.buildCheckableCombo('filterTiers', tierItems);
+        this.buildCheckableCombo('filterTypes', typeItems);
+        this.buildCheckableCombo('filterNations', nationItems);
+    },
+
+    buildCheckableCombo(id, items) {
+        const container = document.getElementById(id);
+        container.innerHTML = '';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.readOnly = true;
+        input.className = 'checkable-combo';
+        input.placeholder = 'Select...';
+        input.value = items[0];
+        input.dataset.checked = 'all';
+
+        const options = document.createElement('div');
+        options.className = 'checkable-options';
+        options.style.display = 'none';
+
+        items.forEach((item, idx) => {
+            const label = document.createElement('label');
+            label.className = 'checkable-option';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.value = item;
+            cb.checked = idx === 0;
+            const isFirst = idx === 0;
+            cb.addEventListener('change', (e) => this.updateComboState(id, isFirst));
+            label.appendChild(cb);
+            label.appendChild(document.createTextNode(item));
+            options.appendChild(label);
+        });
+
+        input.addEventListener('click', (e) => {
+            e.stopPropagation();
+            options.style.display = options.style.display === 'none' ? 'block' : 'none';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!container.contains(e.target)) options.style.display = 'none';
+        });
+
+        container.appendChild(input);
+        container.appendChild(options);
+    },
+
+    updateComboState(id, isFirst = false) {
+        if (this._updatingCombo) return;
+        this._updatingCombo = true;
+        try {
+            const container = document.getElementById(id);
+            const input = container.querySelector('input[type="text"]');
+            const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+            const first = checkboxes[0];
+            const individuals = Array.from(checkboxes).slice(1);
+
+            if (isFirst) {
+                individuals.forEach(cb => cb.checked = false);
+                input.value = 'All';
+                input.dataset.checked = 'all';
+            } else {
+                first.checked = false;
+                const checkedIndividuals = individuals.filter(cb => cb.checked);
+                if (checkedIndividuals.length === 0) {
+                    first.checked = true;
+                    input.value = 'All';
+                    input.dataset.checked = 'all';
+                } else if (checkedIndividuals.length === individuals.length) {
+                    first.checked = true;
+                    input.value = 'All';
+                    input.dataset.checked = 'all';
+                } else {
+                    input.value = checkedIndividuals.map(cb => cb.value).join(', ');
+                    input.dataset.checked = 'custom';
+                }
+            }
+
+            this.applyComboFilter(id);
+        } finally {
+            this._updatingCombo = false;
+        }
+    },
+
+    applyComboFilter(id) {
+        if (id === 'filterTiers') {
+            const val = document.getElementById('filterTiers').querySelector('input[type="text"]').dataset.checked;
+            if (val === 'all' || val === 'none') this.filters.tiers = [];
+            else this.filters.tiers = Array.from(document.getElementById('filterTiers').querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+        } else if (id === 'filterTypes') {
+            const val = document.getElementById('filterTypes').querySelector('input[type="text"]').dataset.checked;
+            if (val === 'all' || val === 'none') this.filters.types = [];
+            else this.filters.types = Array.from(document.getElementById('filterTypes').querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+        } else if (id === 'filterNations') {
+            const val = document.getElementById('filterNations').querySelector('input[type="text"]').dataset.checked;
+            if (val === 'all' || val === 'none') this.filters.nations = [];
+            else this.filters.nations = Array.from(document.getElementById('filterNations').querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+        }
+        if (this.currentAccountId) this.loadTankTable();
+    },
+
+    onFilterComboChange(combo) {
+        const id = combo.closest('.checkable-combo')?.id || combo.id;
+        this.applyComboFilter(id);
+    },
+
+    async switchPage(page) {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`[data-page="${page}"]`).classList.add('active');
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(`page-${page}`).classList.add('active');
+
+        if (page === 'dashboard' && this.currentAccountId) this.updateDashboard();
+        if (page === 'session' && this.currentAccountId) this.updateSessionView();
+        if (page === 'tanks' && this.currentAccountId) {
+            this.seenTankIds = DB.getSeenTankIds(this.currentAccountId);
+            this.loadTankTable();
+        }
+        if (page === 'settings') this.renderProfilesList();
+        if (page === 'choose-tank') this.initChooseTank();
+    },
+
+    async restoreLastPlayer() {
+        await DB.init();
+        const last = DB.getLastPlayer();
+        if (last) {
+            const [accountId, nickname] = last;
+            this.currentAccountId = accountId;
+            this.currentNickname = nickname;
+            document.getElementById('nickInput').value = nickname;
+            document.getElementById('dashNickname').textContent = nickname;
+            this.loadTankTable();
+            this.updateDashboard();
+            this.updateSessionView();
+        }
+    },
+
+    async handleSync(nick) {
+        console.log('[UI] handleSync:', nick);
+        if (!nick.trim()) return;
+        if (!DB.getApiKey()) {
+            this.setStatus('Ustaw klucz API w ustawieniach', 'error');
+            return;
+        }
+
+        this.setStatus('Synchronizacja...');
+        document.getElementById('syncBtn').disabled = true;
+
+        try {
+            let accountId, nickname;
+            const existing = this.getPlayerByNick(nick);
+            if (existing) {
+                accountId = existing.account_id;
+                nickname = existing.nickname;
+            } else {
+                const res = await API.searchPlayer(nick);
+                accountId = res.accountId;
+                nickname = res.nickname;
+            }
+
+            const result = await API.syncPlayer(accountId, nickname);
+            this.currentAccountId = result.account_id;
+            this.currentNickname = result.nickname;
+
+            if (!document.getElementById('nickInput').value) {
+                document.getElementById('nickInput').value = nickname;
+            }
+            document.getElementById('dashNickname').textContent = nickname;
+
+            this.updateDashboard(result);
+            this.loadTankTable();
+            this.updateSessionView();
+            this.setStatus(`Zalogowano: ${nickname}`);
+        } catch (e) {
+            this.setStatus(`Błąd: ${e.message}`, 'error');
+        } finally {
+            document.getElementById('syncBtn').disabled = false;
+        }
+    },
+
+    getPlayerByNick(nick) {
+        const players = DB.getPlayers();
+        for (const [id, p] of Object.entries(players)) {
+            if (p.nickname === nick) return { account_id: id, nickname: p.nickname };
+        }
+        return null;
+    },
+
+    deletePlayer(accountId) {
+        const players = DB.getPlayers();
+        const p = players[accountId];
+        if (!p) return;
+        const nickname = p.nickname;
+        if (!confirm(`Czy na pewno chcesz usunąć gracza '${nickname}' i wszystkie jego dane?`)) return;
+
+        DB.deletePlayer(accountId);
+
+        this.currentAccountId = null;
+        this.currentNickname = null;
+        document.getElementById('nickInput').value = '';
+        document.getElementById('dashNickname').textContent = '-';
+        document.getElementById('valWtr').textContent = '-';
+        document.getElementById('valBattles').textContent = '-';
+        document.getElementById('valWn8').textContent = '-';
+        document.getElementById('valWinrate').textContent = '-';
+        document.getElementById('valMaxDmg').textContent = '-';
+        document.getElementById('subMaxDmg').textContent = '';
+        document.getElementById('valMaxFrags').textContent = '-';
+        document.getElementById('subMaxFrags').textContent = '';
+        document.getElementById('tankTableBody').innerHTML = '';
+        document.getElementById('sessionSummary').textContent = 'No session data';
+        document.getElementById('sessionHistory').innerHTML = '';
+        this.setStatus(`Gracz ${nickname} usunięty`);
+        this.renderProfilesList();
+    },
+
+    setStatus(msg, type = 'info') {
+        const el = document.getElementById('statusLabel');
+        el.textContent = `Status: ${msg}`;
+        el.style.color = type === 'error' ? '#f85149' : type === 'success' ? '#3fb950' : '#8b949e';
+    },
+
+    renderProfilesList() {
+        const container = document.getElementById('profilesList');
+        const players = DB.getPlayers();
+        const entries = Object.entries(players);
+
+        if (entries.length === 0) {
+            container.innerHTML = '<p class="setting-hint">Brak zsynchronizowanych profili.</p>';
+            return;
+        }
+
+        const rows = entries.map(([accountId, p]) => {
+            const isActive = accountId === this.currentAccountId ? ' (aktywny)' : '';
+            return `
+                <div class="profile-entry">
+                    <span class="profile-nick" data-account="${accountId}" style="cursor:pointer">${p.nickname}${isActive}</span>
+                    <span class="profile-id">ID: ${accountId}</span>
+                    <button class="setting-btn danger profile-delete-btn" data-account="${accountId}" title="Usuń gracza i wszystkie dane">Usuń</button>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = `${rows}`;
+
+        document.querySelectorAll('.profile-delete-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.deletePlayer(btn.dataset.account);
+            });
+        });
+
+        document.querySelectorAll('.profile-nick').forEach(span => {
+            span.addEventListener('click', () => {
+                this.switchPlayer(span.dataset.account);
+            });
+        });
+    },
+
+    initChooseTank() {
+        const tiersContainer = document.getElementById('chooseTiers');
+        const typesContainer = document.getElementById('chooseTypes');
+        const nationsContainer = document.getElementById('chooseNations');
+
+        this.buildCheckableCombo('chooseTiers', ['All Tiers', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']);
+        this.buildCheckableCombo('chooseTypes', ['All Types', 'Light Tank', 'Medium Tank', 'Heavy Tank', 'Tank Destroyer', 'Artillery']);
+        this.buildCheckableCombo('chooseNations', ['All Nations', 'USA', 'USSR', 'UK', 'Germany', 'France', 'Japan', 'China', 'Poland', 'Sweden', 'Italy', 'Czech', 'Norway']);
+
+        document.getElementById('chooseFav').value = 'fav';
+        document.getElementById('chooseFav').dispatchEvent(new Event('change'));
+    },
+
+    onChooseComboChange(id, key) {
+        const container = document.getElementById(id);
+        const val = container.querySelector('input[type="text"]').dataset.checked;
+        if (val === 'all' || val === 'none') {
+            this.chooseFilters[key] = [];
+        } else {
+            this.chooseFilters[key] = Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+        }
+    },
+
+    async chooseRandomTank() {
+        if (!this.currentAccountId) return;
+
+        const btn = document.getElementById('chooseRandomBtn');
+        const result = document.getElementById('chooseResult');
+        const resultContainer = document.getElementById('chooseResult');
+
+        btn.classList.add('loading');
+        btn.disabled = true;
+
+        try {
+            const rows = DB.getAllPlayerTanks(this.currentAccountId);
+            const tanksDict = DB.getTanksDict();
+            const expectedValues = await loadExpectedValues();
+
+            const typeFilterMapped = this.chooseFilters.types.map(t => CONFIG.TYPE_MAP_REVERSE[t] || t);
+            const nationFilterMapped = this.chooseFilters.nations.map(n => n.toLowerCase());
+
+            const filtered = rows.filter(row => {
+                const tankId = row[0];
+                const dict = tanksDict[tankId];
+                if (!dict) return false;
+
+                if (this.chooseFilters.tiers.length > 0 && this.chooseFilters.tiers.length < 11) {
+                    if (!this.chooseFilters.tiers.includes(CONFIG.TIER_MAP[dict.tier])) return false;
+                }
+                if (this.chooseFilters.types.length > 0 && this.chooseFilters.types.length < 5) {
+                    if (!typeFilterMapped.includes(dict.type)) return false;
+                }
+                if (this.chooseFilters.nations.length > 0 && this.chooseFilters.nations.length < CONFIG.NATION_LIST.length) {
+                    if (!nationFilterMapped.includes(dict.nation?.toLowerCase())) return false;
+                }
+                if (this.chooseFilters.favOnly && row[9] !== 1) return false;
+                if (this.chooseFilters.minBattles > 0 && row[1] < this.chooseFilters.minBattles) return false;
+                if (this.chooseFilters.maxBattles > 0 && row[1] > this.chooseFilters.maxBattles) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                resultContainer.innerHTML = '<div class="choose-tank-no-result">Brak czołgów spełniających filtry.</div>';
+                resultContainer.className = 'choose-tank-result visible';
+                return;
+            }
+
+            const randomRow = filtered[Math.floor(Math.random() * filtered.length)];
+            const [tankId, battles, wins, damage, frags, spotted, defPts, funRating, compRating, isFavourite, moe] = randomRow;
+            const dict = tanksDict[tankId] || {};
+            const name = dict.name || `Tank ${tankId}`;
+            const tier = CONFIG.TIER_MAP[dict.tier] || dict.tier || '?';
+            const type = dict.type || '?';
+            const nation = dict.nation || '?';
+            const imageUrl = dict.image_url || '';
+
+            const winRate = battles > 0 ? (wins / battles * 100) : 0;
+            const avgDmg = battles > 0 ? (damage / battles) : 0;
+            const avgFrags = battles > 0 ? (frags / battles) : 0;
+            const tankWn8 = calculateTankWn8(tankId, battles, wins, damage, frags, spotted, defPts, expectedValues);
+
+            resultContainer.innerHTML = `
+                <div class="choose-tank-tank-info">
+                    <img src="${imageUrl}" class="tank-icon choose-tank-tank-icon" alt="${name}" onerror="this.style.display='none'">
+                    <span class="choose-tank-tank-name">${name}</span>
+                </div>
+                <div class="choose-tank-stats">
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">Bitwy</div>
+                        <div class="choose-tank-stat-value">${battles}</div>
+                    </div>
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">Win Rate</div>
+                        <div class="choose-tank-stat-value">${winRate.toFixed(1)}%</div>
+                    </div>
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">WN8</div>
+                        <div class="choose-tank-stat-value" style="color:${getWn8Color(tankWn8 >= 0 ? tankWn8 : 0)}">${tankWn8 >= 0 ? tankWn8 : '-'}</div>
+                    </div>
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">Avg DMG</div>
+                        <div class="choose-tank-stat-value">${avgDmg.toFixed(0)}</div>
+                    </div>
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">Avg Frags</div>
+                        <div class="choose-tank-stat-value">${avgFrags.toFixed(2)}</div>
+                    </div>
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">Poziom</div>
+                        <div class="choose-tank-stat-value">${tier}</div>
+                    </div>
+                    <div class="choose-tank-stat-card">
+                        <div class="choose-tank-stat-title">Typ</div>
+                        <div class="choose-tank-stat-value">${type}</div>
+                    </div>
+                </div>
+            `;
+            resultContainer.className = 'choose-tank-result visible';
+        } catch (e) {
+            console.error('chooseRandomTank error:', e);
+            resultContainer.innerHTML = '<div class="choose-tank-no-result">Błąd podczas losowania czołgu.</div>';
+            resultContainer.className = 'choose-tank-result visible';
+        } finally {
+            btn.classList.remove('loading');
+            btn.disabled = false;
+        }
+    },
+
+    async switchPlayer(accountId) {
+        const players = DB.getPlayers();
+        const p = players[accountId];
+        if (!p) return;
+
+        this.currentAccountId = accountId;
+        this.currentNickname = p.nickname;
+        document.getElementById('nickInput').value = p.nickname;
+        document.getElementById('dashNickname').textContent = p.nickname;
+
+        // zapisz jako ostatnio używanego gracza
+        STORAGE.set(CONFIG.KEYS.LAST_PLAYER, accountId);
+
+        this.seenTankIds = DB.getSeenTankIds(accountId);
+        this.loadTankTable();
+        this.updateDashboard();
+        this.updateSessionView();
+        this.setStatus(`Przełączono na gracza ${p.nickname}`);
+
+        // przejdź na zakładkę tanks żeby zobaczyć dane
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('[data-page="tanks"]').classList.add('active');
+        document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
+        document.getElementById('page-tanks').classList.add('active');
+
+        this.renderProfilesList();
+    },
+
+    updateDashboard(data = null) {
+        if (!this.currentAccountId) return;
+        if (!data) {
+            const last = DB.getLastPlayer();
+            if (!last) return;
+            const tanksDict = DB.getTanksDict();
+            const dmgTankId = last[4] || 0;
+            const fragsTankId = last[6] || 0;
+            const dmgTankName = dmgTankId ? (tanksDict[dmgTankId]?.name || `Tank ${dmgTankId}`) : '-';
+            const fragsTankName = fragsTankId ? (tanksDict[fragsTankId]?.name || `Tank ${fragsTankId}`) : '-';
+            const dmgTankImage = dmgTankId ? tanksDict[dmgTankId]?.image_url || '' : '';
+            const fragsTankImage = fragsTankId ? tanksDict[fragsTankId]?.image_url || '' : '';
+            data = {
+                nickname: this.currentNickname,
+                wtr: last[2] || 0,
+                battles: 0,
+                wn8: 0,
+                win_rate: 0,
+                max_damage: last[3] || 0,
+                max_damage_tank: dmgTankName,
+                max_damage_tank_image: dmgTankImage,
+                max_frags: last[5] || 0,
+                max_frags_tank: fragsTankName,
+                max_frags_tank_image: fragsTankImage
+            };
+            const snap = DB.getLatestSnapshot(this.currentAccountId);
+            if (snap) {
+                data.battles = snap.total_battles;
+                data.win_rate = snap.total_battles > 0 ? (snap.total_wins / snap.total_battles * 100) : 0;
+                data.wn8 = snap.total_wn8;
+            }
+        }
+
+        document.getElementById('valWtr').textContent = data.wtr || 0;
+        document.getElementById('valBattles').textContent = data.battles || data.total_battles || 0;
+        document.getElementById('valWn8').textContent = data.wn8 || data.global_wn8 || 0;
+        document.getElementById('valWn8').style.color = getWn8Color(data.wn8 || data.global_wn8 || 0);
+        document.getElementById('valWinrate').textContent = data.win_rate ? data.win_rate.toFixed(2) + '%' : '-';
+        document.getElementById('valMaxDmg').textContent = data.max_damage || 0;
+        document.getElementById('subMaxDmg').innerHTML = data.max_damage_tank_image
+            ? `<img src="${data.max_damage_tank_image}" class="tank-icon" alt="${data.max_damage_tank}" onerror="this.style.display='none'"><span>${data.max_damage_tank}</span>`
+            : data.max_damage_tank || '-';
+        document.getElementById('valMaxFrags').textContent = data.max_frags || 0;
+        document.getElementById('subMaxFrags').innerHTML = data.max_frags_tank_image
+            ? `<img src="${data.max_frags_tank_image}" class="tank-icon" alt="${data.max_frags_tank}" onerror="this.style.display='none'"><span>${data.max_frags_tank}</span>`
+            : data.max_frags_tank || '-';
+    },
+
+    typeSvg(t) {
+        const c = '#8b949e';
+        const svg = (body) =>
+            `<svg viewBox="0 0 17 17" width="17" height="17" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+        const R2 = Math.SQRT2;
+        const f = (n) => +n.toFixed(3);
+
+        // Romb o szerokości W (przekątna), podzielony na n równych pasów
+        // (obróconych prostokątów) równoległych do lewego górnego boku.
+        const diamond = (n, W, gap) => {
+            const s = W / R2;                       // bok rombu
+            const w = (s - (n - 1) * gap) / n;      // szerokość jednego pasa
+            // współrzędne obrócone (u: prawo-dół, v: prawo-góra) -> ekran
+            const P = (u, v) =>
+                f(8.5 + (u + v) / R2) + ' ' + f(8.5 + (u - v) / R2);
+            let body = '';
+            for (let i = 0; i < n; i++) {
+                const u0 = -s / 2 + i * (w + gap);
+                const u1 = u0 + w;
+                body += `<path d="M${P(u0, -s / 2)} L${P(u1, -s / 2)} ` +
+                        `L${P(u1, s / 2)} L${P(u0, s / 2)} Z" fill="${c}"/>`;
+            }
+            return svg(body);
+        };
+
+        const GAP = 1.5;
+
+    if (t === 'lightTank')  return diamond(1, 16,        GAP);  // pełny romb
+    if (t === 'mediumTank') return diamond(2, 16,        GAP);  // 2 pasy
+    if (t === 'heavyTank')  return diamond(3, 16,        GAP);  // 3 pasy
+
+    if (t === 'AT-SPG') {
+        return svg(`<path d="M2.1 3.4 L14.9 3.4 L8.5 13.6 Z" fill="${c}"/>`);
+    }
+        if (t === 'SPG') {
+            return svg(`<rect x="4" y="4" width="9" height="9" fill="${c}"/>`);
+        }
+        return svg(`<rect width="17" height="17" fill="${c}"/>`);
+    },
+
+    async sortTable(colIdx, forceDir = null) {
+        if (!this.currentAccountId) return;
+
+        const lastSort = this._sortState || { col: -1, dir: 'asc' };
+        if (forceDir !== null) {
+            lastSort.col = colIdx;
+            lastSort.dir = forceDir;
+        } else if (lastSort.col === colIdx) {
+            lastSort.dir = lastSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+            lastSort.col = colIdx;
+            lastSort.dir = 'asc';
+        }
+        this._sortState = lastSort;
+
+        this.updateSortIndicators(colIdx, lastSort.dir);
+
+        const rows = DB.getAllPlayerTanks(this.currentAccountId);
+        const expectedValues = await loadExpectedValues();
+        const tanksDict = DB.getTanksDict();
+        const tbody = document.getElementById('tankTableBody');
+        tbody.innerHTML = '';
+
+        const typeFilterMapped = this.filters.types.map(t => CONFIG.TYPE_MAP_REVERSE[t] || t);
+        const nationFilterMapped = this.filters.nations.map(n => n.toLowerCase());
+
+        let filtered = rows.filter(row => {
+            const tankId = row[0];
+            const dict = tanksDict[tankId];
+            if (!dict) return false;
+
+            if (this.filters.search && !dict.name?.toLowerCase().includes(this.filters.search.toLowerCase())) return false;
+            if (this.filters.tiers.length > 0 && this.filters.tiers.length < 11) {
+                const tierVal = CONFIG.TIER_MAP[dict.tier];
+                if (!this.filters.tiers.includes(tierVal)) return false;
+            }
+            if (this.filters.types.length > 0 && this.filters.types.length < 5) {
+                if (!typeFilterMapped.includes(dict.type)) return false;
+            }
+            if (this.filters.nations.length > 0 && this.filters.nations.length < CONFIG.NATION_LIST.length) {
+                if (!nationFilterMapped.includes(dict.nation?.toLowerCase())) return false;
+            }
+            if (this.filters.favOnly && row[9] !== 1) return false;
+            if (this.filters.newOnly && this.seenTankIds && this.seenTankIds.has(tankId)) return false;
+            if (this.filters.minBattles > 0 && row[1] < this.filters.minBattles) return false;
+            if (this.filters.maxBattles > 0 && row[1] > this.filters.maxBattles) return false;
+            return true;
+        });
+
+        const getSortValue = (row) => {
+            const tankId = row[0];
+            const dict = tanksDict[tankId] || {};
+            switch (colIdx) {
+                case 1: return row[9];
+                case 2: return row[10];
+                case 3: return dict.nation || '';
+                case 4: return dict.type || '';
+                case 5: return CONFIG.TIER_MAP[dict.tier] || dict.tier || '';
+                case 6: return dict.name || `Tank ${tankId}`;
+                case 7: return row[1];
+                case 8: return row[1] > 0 ? row[2] / row[1] * 100 : 0;
+                case 9: return calculateTankWn8(tankId, row[1], row[2], row[3], row[4], row[5], row[6], expectedValues);
+                case 10: return row[1] > 0 ? row[3] / row[1] : 0;
+                case 11: return row[1] > 0 ? row[4] / row[1] : 0;
+                case 12: return row[7];
+                case 13: return row[8];
+                default: return 0;
+            }
+        };
+
+        const numericCols = [1, 2, 7, 8, 9, 10, 11, 12, 13];
+
+        filtered.sort((a, b) => {
+            let av = getSortValue(a);
+            let bv = getSortValue(b);
+
+            if (numericCols.includes(colIdx)) {
+                av = parseFloat(av) || 0;
+                bv = parseFloat(bv) || 0;
+            }
+
+            if (av < bv) return lastSort.dir === 'asc' ? -1 : 1;
+            if (av > bv) return lastSort.dir === 'asc' ? 1 : -1;
+            return 0;
+        });
+
+        for (const row of filtered) {
+            const [tankId, battles, wins, damage, frags, spotted, defPts, funRating, compRating, isFavourite, moe] = row;
+            const dict = tanksDict[tankId] || {};
+            const name = dict.name || `Tank ${tankId}`;
+            const tier = CONFIG.TIER_MAP[dict.tier] || dict.tier || '?';
+            const type = dict.type || '?';
+            const nation = dict.nation || '?';
+            const imageUrl = dict.image_url || '';
+
+            const winRate = battles > 0 ? (wins / battles * 100) : 0;
+            const avgDmg = battles > 0 ? (damage / battles) : 0;
+            const avgFrags = battles > 0 ? (frags / battles) : 0;
+            const tankWn8 = calculateTankWn8(tankId, battles, wins, damage, frags, spotted, defPts, expectedValues);
+
+            const tr = document.createElement('tr');
+            const moeLines = moe > 0 ? '<div class="moe-line"></div>'.repeat(moe) : '';
+            tr.innerHTML = `
+                <td style="display:none">${tankId}</td>
+                <td><input type="checkbox" class="fav-checkbox" ${isFavourite ? 'checked' : ''} data-tank="${tankId}"></td>
+                <td><div class="moe-lines moe-${moe}">${moeLines}</div></td>
+                <td><img src="assets/nations/${nation.toLowerCase()}.png" class="nation-flag" alt="${nation}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span style="font-size:11px;display:none">${nation.substring(0,3).toUpperCase()}</span></td>
+                <td><div class="type-shape">${this.typeSvg(type)}</div></td>
+                <td>${tier}</td>
+                <td><div class="tank-cell"><img src="${imageUrl}" class="tank-icon" alt="${name}" onerror="this.style.display='none'"><span class="tank-name">${name}</span></div></td>
+                <td>${battles}</td>
+                <td><div class="wr-bar"><div class="wr-fill" style="width:${winRate}%;background:${getWn8Color(Math.round(winRate * 40))}"></div><div class="wr-text">${winRate.toFixed(1)}%</div></div></td>
+                <td><div class="wn8-badge" style="background:${tankWn8 >= 0 ? getWn8Color(tankWn8) : '#3d444d'};color:white">${tankWn8 >= 0 ? tankWn8 : '-'}</div></td>
+                <td>${avgDmg.toFixed(0)}</td>
+                <td>${avgFrags.toFixed(2)}</td>
+                <td><div class="stars" data-tank="${tankId}" data-col="fun">${'★'.repeat(funRating).replace(/★/g, '<span class="star active">★</span>')}${'☆'.repeat(5 - funRating).replace(/☆/g, '<span class="star">☆</span>')}</div></td>
+                <td><div class="stars" data-tank="${tankId}" data-col="comp">${'★'.repeat(compRating).replace(/★/g, '<span class="star active">★</span>')}${'☆'.repeat(5 - compRating).replace(/☆/g, '<span class="star">☆</span>')}</div></td>
+            `;
+            tbody.appendChild(tr);
+        }
+
+        this.bindTableEvents();
+    },
+
+    updateSortIndicators(colIdx, dir) {
+        document.querySelectorAll('.sort-dir').forEach(el => el.textContent = '');
+        const dirEl = document.getElementById(`sort-dir-${colIdx}`);
+        if (dirEl) dirEl.textContent = dir === 'asc' ? '▲' : '▼';
+        dirEl.className = `sort-dir ${dir}`;
+    },
+
+    bindTableEvents() {
+        document.querySelectorAll('.fav-checkbox').forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                const tankId = parseInt(e.target.dataset.tank);
+                DB.updateFavourite(this.currentAccountId, tankId, e.target.checked ? 1 : 0);
+            });
+        });
+
+        document.querySelectorAll('.stars').forEach(starDiv => {
+            starDiv.addEventListener('click', (e) => {
+                const tankId = parseInt(starDiv.dataset.tank);
+                const col = starDiv.dataset.col;
+                const rect = starDiv.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const starWidth = rect.width / 5;
+                const rating = Math.min(5, Math.max(1, Math.floor(clickX / starWidth) + 1));
+                starDiv.innerHTML = '★'.repeat(rating).replace(/★/g, '<span class="star active">★</span>') + '☆'.repeat(5 - rating).replace(/☆/g, '<span class="star">☆</span>');
+                DB.updateRating(this.currentAccountId, tankId, col, rating);
+            });
+        });
+    },
+
+    async loadTankTable() {
+        if (!this.currentAccountId) return;
+        await this.sortTable(7, 'desc');
+    },
+
+    updateSessionView() {
+        if (!this.currentAccountId) return;
+        const snaps = DB.getSessionSnapshots(this.currentAccountId);
+        const container = document.getElementById('sessionHistory');
+        container.innerHTML = '';
+
+        if (!snaps.length) {
+            document.getElementById('sessionSummary').textContent = 'No session data';
+            return;
+        }
+
+        const last = snaps[0];
+        const curr = { battles: last[3], wins: last[4], wn8: last[5] };
+        const prev = snaps[1];
+
+        let summary = 'No previous session data.';
+        if (prev) {
+            const dBattles = curr.battles - prev[3];
+            const lastWr = prev[3] > 0 ? (prev[4] / prev[3] * 100) : 0;
+            const currWr = curr.battles > 0 ? (curr.wins / curr.battles * 100) : 0;
+            const dWr = currWr - lastWr;
+            const dWn8 = curr.wn8 - prev[5];
+            summary = `Battles: ${dBattles >= 0 ? '+' : ''}${dBattles} | Win Rate: ${dWr >= 0 ? '+' : ''}${dWr.toFixed(2)}% | WN8: ${dWn8 >= 0 ? '+' : ''}${dWn8}`;
+            const summaryEl = document.getElementById('sessionSummary');
+            summaryEl.textContent = summary;
+            summaryEl.style.color = dWn8 > 0 ? '#3fb950' : dWn8 < 0 ? '#f85149' : '#e6edf3';
+        } else {
+            document.getElementById('sessionSummary').textContent = summary;
+            document.getElementById('sessionSummary').style.color = '#e6edf3';
+        }
+
+        snaps.forEach(snap => {
+            const card = document.createElement('div');
+            card.className = 'session-card';
+            const ts = new Date(snap[2]).toLocaleString('pl-PL');
+            const wr = snap[3] > 0 ? (snap[4] / snap[3] * 100) : 0;
+            card.innerHTML = `<strong>Profile:</strong> ${this.currentNickname} | <strong>Date:</strong> ${ts} | <strong>Battles:</strong> ${snap[3]} | <strong>WN8:</strong> ${snap[5]} | <strong>WR:</strong> ${wr.toFixed(2)}%`;
+            container.appendChild(card);
+        });
+    }
+};
+
+window.UI = UI;

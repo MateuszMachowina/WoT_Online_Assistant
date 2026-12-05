@@ -1,69 +1,32 @@
-# WoT Assistant Web
+# WoT Online Assistant
 
-World of Tanks stats assistant - web version hosted on GitHub Pages.
+World of Tanks stats assistant hosted on GitHub Pages.
 
-## 🚀 GitHub Pages Deployment
+## 🎯 Features
 
-### 1. Fork / clone repo
-```bash
-git clone https://github.com/TWOJA-NAZWA/wot-web-assistant.git
-cd wot-web-assistant
-```
+- Search World of Tanks players by username
+- View WTR, global WN8, win rate, and total battles
+- WN8 calculation per tank based on XVM Expected Values
+- Filter by Tier, Type, Nation, Favorites, and Minimum Battles
+- Rate your tanks for Fun and Competitiveness (1-5 stars)
+- Track Marks of Excellence (MoE)
+- Random tank picker — draw a tank from your favourites to play today
+- Local data storage in your browser
 
-### 2. Skonfiguruj klucz API (lokalnie)
-Utwórz plik `.env` na podstawie `.env.example`:
-```env
-API_KEY=twój_klucz_z_developers.wargaming.net
-```
+## 🔑 Setup
 
-⚠️ Plik `.env` **jest w .gitignore** i nigdy nie trafi do repozytorium.
+1. Open the app link.
+2. Go to **Settings → API Configuration**.
+3. Enter your Wargaming API key (get one at [Wargaming Developer Portal](https://developers.wargaming.net/)).
+4. That's it — your key is stored only in your browser's `localStorage` and never leaves your computer.
 
-### 3. Wersja webowa - klucz API w przeglądarce
-Ponieważ GitHub Pages to hosting statyczny, klucz API nie może być ukryty po stronie serwera. Aplikacja prosi o wpisanie klucza w zakładce **Settings** → **API Configuration**. Klucz jest zapisywany wyłącznie w `localStorage` Twojej przeglądarki i nigdy nie opuszcza Twojego komputera.
+## 🔐 Security
 
-### 4. Wdróż na GitHub Pages
-W repozytorium na GitHub:
-1. Settings → Pages
-2. Source: Deploy from a branch
-3. Branch: `main` (lub `master`), folder: `/web`
-4. Save
+- Your API key is stored only in `localStorage` — it never leaves your computer.
+- No API keys are committed to this repository.
+- Player data is saved only in your browser.
 
-Strona będzie dostępna pod: `https://TWOJA-NAZWA.github.io/wot-web-assistant/`
+## 📊 Screenshots
 
-## 🔐 Bezpieczeństwo
-
-- `.env` jest na liście `.gitignore` - nigdy nie commituj kluczy API
-- `.env.example` zawiera tylko szablon bez prawdziwego klucza
-- W wersji webowej klucz API jest podawany przez użytkownika w UI i przechowywany w `localStorage`
-- Dane graczy (statystyki, oceny czołgów) są zapisywane wyłącznie w lokalnym almaceniu przeglądarki (`localStorage`)
-
-## 📂 Struktura
-
-```
-web/
-├── index.html          # Główny plik HTML
-├── .gitignore          # Wyklucza .env, node_modules, dist itp.
-├── .env.example        # Szablon zmiennych środowiskowy (do commitu)
-├── css/style.css       # Style
-├── js/
-│   ├── config.js       # Stałe konfiguracyjne (bez klucza API)
-│   ├── storage.js      # Warstwa localStorage (zastępuje SQLite)
-│   ├── wn8.js          # Obliczenia WN8
-│   ├── api.js          # Klient API Wargaming (fetch)
-│   ├── ui.js           # Logika UI
-│   └── main.js         # Punkt wejścia
-└── assets/nations/     # Flagi narodowe
-```
-
-## 🛠️ Lokalne testowanie
-
-Otwórz `web/index.html` w przeglądarce lub uruchom prosty serwer:
-```bash
-# Python 3
-python -m http.server 8000 --directory web
-
-# Node (npx)
-npx serve web
-```
-
-Następnie otwórz `http://localhost:8000`.
+![WoT Stats Assistant Screenshot](screenshot1.png)
+![WoT Stats Assistant Screenshot](screenshot2.png)

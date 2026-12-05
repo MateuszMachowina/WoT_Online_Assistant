@@ -31,3 +31,7 @@ Thumbs.db
 # Database files (local only)
 *.db
 wot_stats.db
+
+# Built executables
+*.exe
+dist/WoT Assistant.exe

@@ -1,6 +1,6 @@
 # WoT Online Assistant
 
-World of Tanks stats assistant hosted on GitHub Pages.
+- [🎮 Click here to play the game!](https://mateuszmachowina.github.io/WoT_Online_Assistant/)
 
 ## 🎯 Features
 

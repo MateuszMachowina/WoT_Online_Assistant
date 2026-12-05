@@ -1,6 +1,6 @@
 # WoT Online Assistant
 
-- [🎮 Click here to launch the app!](https://mateuszmachowina.github.io/WoT_Online_Assistant/)
+[🎮 Click here to launch the app!](https://mateuszmachowina.github.io/WoT_Online_Assistant/)
 
 ## 🎯 Features
 

@@ -29,5 +29,6 @@ Web application for World of Tanks statistics running in your browser.
 
 ## 📊 Screenshots
 
-![WoT Stats Assistant Screenshot](screenshot1.png)
-![WoT Stats Assistant Screenshot](screenshot2.png)
+![WoT Stats Assistant Screenshot](screenshots/screenshot1.png)
+![WoT Stats Assistant Screenshot](screenshots/screenshot2.png)
+![WoT Stats Assistant Screenshot](screenshots/screenshot3.png)

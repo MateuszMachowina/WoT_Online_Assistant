@@ -404,6 +404,9 @@ const UI = {
 
         document.getElementById('chooseFav').value = 'fav';
         document.getElementById('chooseFav').dispatchEvent(new Event('change'));
+
+        document.getElementById('chooseBattles').value = 'lt50';
+        document.getElementById('chooseBattles').dispatchEvent(new Event('change'));
     },
 
     onChooseComboChange(id, key) {
@@ -465,7 +468,7 @@ const UI = {
             const dict = tanksDict[tankId] || {};
             const name = dict.name || `Tank ${tankId}`;
             const tier = CONFIG.TIER_MAP[dict.tier] || dict.tier || '?';
-            const type = dict.type || '?';
+            const type = CONFIG.TYPE_MAP[dict.type] || dict.type || '?';
             const nation = dict.nation || '?';
             const imageUrl = dict.image_url || '';
 

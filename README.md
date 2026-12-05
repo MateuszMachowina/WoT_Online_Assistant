@@ -20,7 +20,6 @@ Web application for World of Tanks statistics running in your browser.
 1. Open the app link.
 2. Go to **Settings → API Configuration**.
 3. Enter your Wargaming API key (get one at [Wargaming Developer Portal](https://developers.wargaming.net/)).
-4. That's it — your key is stored only in your browser's `localStorage` and never leaves your computer.
 
 ## 🔐 Security
 

@@ -7,4 +7,4 @@ Disallow: /wot assistant v8.0/
 Disallow: /.env
 Disallow: /node_modules/
 
-Sitemap: https://mateuszmachowina.github.io/wot-web-assistant/sitemap.xml
+Sitemap: https://mateuszmachowina.github.io/WoT_Online_Assistant/sitemap.xml

@@ -55,6 +55,7 @@
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
+    --mobile-tank-name-display: none;
 }
 
 body {
@@ -797,20 +798,40 @@ body {
 @media (max-width: 768px) {
     .app {
         flex-direction: column;
+        height: 100dvh;
     }
     .sidebar {
-        width: 100%;
-        height: auto;
-        border-right: none;
+        display: contents;
+    }
+    .sidebar-brand {
+        order: 1;
+        padding: 12px 16px;
+        font-size: 17px;
         border-bottom: 1px solid var(--border);
     }
     .sidebar-nav {
+        order: 2;
+        flex: 0 0 auto;
         flex-direction: row;
         overflow-x: auto;
-        padding: 10px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        -webkit-overflow-scrolling: touch;
     }
     .nav-btn {
         flex: 0 0 auto;
+    }
+    .main-content {
+        order: 3;
+        flex: 1;
+        min-height: 0;
+    }
+    .sidebar-footer {
+        order: 4;
+        flex: 0 0 auto;
+        padding: 8px 12px;
+        font-size: 11px;
+        border-top: 1px solid var(--border);
     }
     .stats-grid {
         grid-template-columns: 1fr;
@@ -835,6 +856,64 @@ body {
     }
     .nick-input {
         width: 100%;
+    }
+    .table-wrapper {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+    }
+    #tankTable {
+        font-size: 11px;
+    }
+    #tankTable th {
+        font-size: 10px;
+        padding: 6px 6px;
+    }
+    #tankTable td {
+        padding: 3px 5px;
+    }
+    .tank-icon {
+        width: 40px;
+        height: 40px;
+    }
+    .tank-name {
+        display: var(--mobile-tank-name-display);
+        max-width: 90px;
+    }
+    .nation-flag {
+        width: 22px;
+        height: 14px;
+    }
+    .type-shape,
+    .type-shape svg {
+        width: 14px;
+        height: 14px;
+    }
+    .fav-checkbox {
+        width: 15px;
+        height: 15px;
+    }
+    .moe-lines {
+        width: 20px;
+        height: 18px;
+    }
+    .moe-lines .moe-line {
+        width: 3px;
+        height: 12px;
+    }
+    .wn8-badge {
+        font-size: 10px;
+        padding: 1px 6px;
+        min-width: 24px;
+    }
+    .wr-bar {
+        height: 16px;
+    }
+    .wr-text {
+        font-size: 10px;
+    }
+    .stars {
+        font-size: 16px;
+        gap: 2px;
     }
 }
 

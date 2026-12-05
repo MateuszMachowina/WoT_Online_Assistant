@@ -24,8 +24,90 @@ const UI = {
     init() {
         this.bindEvents();
         this.initFilterCombos();
+        this.loadFilters();
         this.loadStoredApiKey();
         this.restoreLastPlayer();
+    },
+
+    defaultFilters() {
+        return {
+            search: '',
+            tiers: [],
+            types: [],
+            nations: [],
+            favOnly: false,
+            newOnly: false,
+            minBattles: 0,
+            maxBattles: 0
+        };
+    },
+
+    defaultChooseFilters() {
+        return {
+            tiers: [],
+            types: [],
+            nations: [],
+            favOnly: true,
+            minBattles: 0,
+            maxBattles: 49
+        };
+    },
+
+    battlesSelectValue(f) {
+        if (f.minBattles === 50) return 'ge50';
+        if (f.minBattles === 0 && f.maxBattles === 49) return 'lt50';
+        return 'all';
+    },
+
+    setComboSelection(id, values) {
+        const container = document.getElementById(id);
+        if (!container) return;
+        const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+        if (!checkboxes.length) return;
+        const first = checkboxes[0];
+        const individuals = Array.from(checkboxes).slice(1);
+        const input = container.querySelector('input[type="text"]');
+        if (!values || values.length === 0) {
+            first.checked = true;
+            individuals.forEach(cb => cb.checked = false);
+            if (input) { input.value = first.value; input.dataset.checked = 'all'; }
+        } else {
+            first.checked = false;
+            individuals.forEach(cb => cb.checked = values.includes(cb.value));
+            if (input) { input.value = values.join(', '); input.dataset.checked = 'custom'; }
+        }
+    },
+
+    loadFilters() {
+        const stored = STORAGE.get(CONFIG.KEYS.FILTERS, null);
+        this.filters = Object.assign(this.defaultFilters(), stored || {});
+
+        document.getElementById('filterSearch').value = this.filters.search;
+        document.getElementById('filterFav').value = this.filters.favOnly ? 'fav' : 'all';
+        document.getElementById('filterNew').value = this.filters.newOnly ? 'new' : 'all';
+        document.getElementById('filterBattles').value = this.battlesSelectValue(this.filters);
+        this.setComboSelection('filterTiers', this.filters.tiers);
+        this.setComboSelection('filterTypes', this.filters.types);
+        this.setComboSelection('filterNations', this.filters.nations);
+    },
+
+    saveFilters() {
+        STORAGE.set(CONFIG.KEYS.FILTERS, this.filters);
+    },
+
+    loadChooseFilters() {
+        const stored = STORAGE.get(CONFIG.KEYS.CHOOSE_FILTERS, null);
+        this.chooseFilters = Object.assign(this.defaultChooseFilters(), stored || {});
+
+        this.setComboSelection('chooseTiers', this.chooseFilters.tiers);
+        this.setComboSelection('chooseTypes', this.chooseFilters.types);
+        this.setComboSelection('chooseNations', this.chooseFilters.nations);
+        document.getElementById('chooseFav').value = this.chooseFilters.favOnly ? 'fav' : 'all';
+        document.getElementById('chooseBattles').value = this.battlesSelectValue(this.chooseFilters);
+    },
+
+    saveChooseFilters() {
+        STORAGE.set(CONFIG.KEYS.CHOOSE_FILTERS, this.chooseFilters);
     },
 
     bindEvents() {
@@ -58,6 +140,7 @@ const UI = {
                 if (key === 'favOnly') this.filters[key] = el.value === 'fav';
                 else if (key === 'newOnly') this.filters[key] = el.value === 'new';
                 else this.filters[key] = el.value;
+                this.saveFilters();
                 if (this.currentAccountId) this.loadTankTable();
             });
         });
@@ -67,6 +150,7 @@ const UI = {
             if (val === 'all') { this.filters.minBattles = 0; this.filters.maxBattles = 0; }
             else if (val === 'lt50') { this.filters.minBattles = 0; this.filters.maxBattles = 49; }
             else if (val === 'ge50') { this.filters.minBattles = 50; this.filters.maxBattles = 0; }
+            this.saveFilters();
             if (this.currentAccountId) this.loadTankTable();
         });
 
@@ -82,6 +166,7 @@ const UI = {
             el.addEventListener(event, () => {
                 if (key === 'favOnly') this.chooseFilters[key] = el.value === 'fav';
                 else this.chooseFilters[key] = el.value;
+                this.saveChooseFilters();
             });
         });
 
@@ -90,6 +175,7 @@ const UI = {
             if (val === 'all') { this.chooseFilters.minBattles = 0; this.chooseFilters.maxBattles = 0; }
             else if (val === 'lt50') { this.chooseFilters.minBattles = 0; this.chooseFilters.maxBattles = 49; }
             else if (val === 'ge50') { this.chooseFilters.minBattles = 50; this.chooseFilters.maxBattles = 0; }
+            this.saveChooseFilters();
         });
 
         document.getElementById('chooseTiers').addEventListener('change', () => this.onChooseComboChange('chooseTiers', 'tiers'));
@@ -233,6 +319,7 @@ const UI = {
             if (val === 'all' || val === 'none') this.filters.nations = [];
             else this.filters.nations = Array.from(document.getElementById('filterNations').querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
         }
+        this.saveFilters();
         if (this.currentAccountId) this.loadTankTable();
     },
 
@@ -402,11 +489,7 @@ const UI = {
         this.buildCheckableCombo('chooseTypes', ['All Types', 'Light Tank', 'Medium Tank', 'Heavy Tank', 'Tank Destroyer', 'Artillery']);
         this.buildCheckableCombo('chooseNations', ['All Nations', 'USA', 'USSR', 'UK', 'Germany', 'France', 'Japan', 'China', 'Poland', 'Sweden', 'Italy', 'Czech', 'Norway']);
 
-        document.getElementById('chooseFav').value = 'fav';
-        document.getElementById('chooseFav').dispatchEvent(new Event('change'));
-
-        document.getElementById('chooseBattles').value = 'lt50';
-        document.getElementById('chooseBattles').dispatchEvent(new Event('change'));
+        this.loadChooseFilters();
     },
 
     onChooseComboChange(id, key) {
@@ -417,6 +500,7 @@ const UI = {
         } else {
             this.chooseFilters[key] = Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
         }
+        this.saveChooseFilters();
     },
 
     async chooseRandomTank() {

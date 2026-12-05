@@ -1,40 +1,40 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="index, follow">
-    <meta name="description" content="WoT Assistant Web - darmowa aplikacja webowa do statystyk World of Tanks. Sprawdź WN8, WTR, win rate i statystyki czołgów bezpośrednio w przeglądarce. Dane zapisywane lokalnie.">
-    <meta name="keywords" content="World of Tanks, WoT, WN8, WTR, statystyki czołgów, WoT Assistant, gracz WoT, statystyki gracza">
+    <meta name="description" content="WoT Assistant Web - free web application for World of Tanks statistics. Check WN8, WTR, win rate and tank stats directly in your browser. Data stored locally.">
+    <meta name="keywords" content="World of Tanks, WoT, WN8, WTR, tank stats, WoT Assistant, WoT player, player stats">
     <meta name="author" content="Mateusz Machowina">
     <meta name="theme-color" content="#0d1117">
 
     <link rel="canonical" href="https://mateuszmachowina.github.io/wot-web-assistant/">
     <link rel="icon" type="image/png" href="icon.png">
 
-    <meta property="og:title" content="WoT Assistant Web - Statystyki World of Tanks">
-    <meta property="og:description" content="Sprawdź WN8, WTR, win rate i statystyki czołgów World of Tanks w przeglądarce. Bezpłatna aplikacja webowa.">
+    <meta property="og:title" content="WoT Assistant Web - World of Tanks Stats">
+    <meta property="og:description" content="Check WN8, WTR, win rate and World of Tanks tank stats in your browser. Free web application.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://mateuszmachowina.github.io/wot-web-assistant/">
     <meta property="og:image" content="https://mateuszmachowina.github.io/wot-web-assistant/icon.png">
     <meta property="og:site_name" content="WoT Assistant Web">
-    <meta property="og:locale" content="pl_PL">
+    <meta property="og:locale" content="en_US">
 
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="WoT Assistant Web - Statystyki World of Tanks">
-    <meta name="twitter:description" content="Sprawdź WN8, WTR, win rate i statystyki czołgów World of Tanks w przeglądarce.">
+    <meta name="twitter:title" content="WoT Assistant Web - World of Tanks Stats">
+    <meta name="twitter:description" content="Check WN8, WTR, win rate and World of Tanks tank stats in your browser.">
     <meta name="twitter:image" content="https://mateuszmachowina.github.io/wot-web-assistant/icon.png">
 
-    <title>WoT Assistant Web - Statystyki World of Tanks (WN8, WTR)</title>
+    <title>WoT Assistant Web - World of Tanks Stats (WN8, WTR)</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <a href="#main-content" class="skip-link">Przejdź do treści</a>
+    <a href="#main-content" class="skip-link">Skip to content</a>
 
     <div class="app" role="application">
-        <aside class="sidebar" aria-label="Nawigacja główna">
+        <aside class="sidebar" aria-label="Main navigation">
             <div class="sidebar-brand" role="img" aria-label="WoT Assistant logo">WoT Assistant</div>
-            <nav class="sidebar-nav" aria-label="Menu nawigacji">
+            <nav class="sidebar-nav" aria-label="Navigation menu">
                 <button class="nav-btn active" data-page="dashboard">📊 Dashboard</button>
                 <button class="nav-btn" data-page="tanks">🎯 Tanks</button>
                 <button class="nav-btn" data-page="choose-tank">🎲 Choose Tank</button>
@@ -49,29 +49,29 @@
         <main class="main-content" id="main-content" tabindex="-1">
             <header class="top-bar">
                 <div class="top-bar-left">
-                    <label for="nickInput" class="visually-hidden">Nick gracza</label>
-                    <input type="text" id="nickInput" class="nick-input" placeholder="Nick gracza..." value="" autocomplete="off">
-                    <button id="syncBtn" class="sync-btn">Synchronizuj</button>
+                    <label for="nickInput" class="visually-hidden">Player nickname</label>
+                    <input type="text" id="nickInput" class="nick-input" placeholder="Player nickname..." value="" autocomplete="off">
+                    <button id="syncBtn" class="sync-btn">Synchronize</button>
                 </div>
                 <div class="top-bar-right">
-                    <span id="statusLabel" class="status-label" role="status" aria-live="polite">Status: Gotowy</span>
+                    <span id="statusLabel" class="status-label" role="status" aria-live="polite">Status: Ready</span>
                 </div>
             </header>
 
             <div class="pages-container">
                 <section id="page-dashboard" class="page active" aria-labelledby="dashboard-heading">
                     <div class="page-header">
-                        <h1 id="dashboard-heading">Profil gracza</h1>
+                        <h1 id="dashboard-heading">Player profile</h1>
                         <span id="dashNickname" class="nickname-badge">-</span>
                     </div>
-                    <div class="stats-grid" aria-label="Statystyki gracza">
+                    <div class="stats-grid" aria-label="Player statistics">
                         <div class="stat-card" id="cardWtr">
                             <div class="stat-title">WTR Rating</div>
                             <div class="stat-value" id="valWtr" aria-label="WTR rating">-</div>
                         </div>
                         <div class="stat-card" id="cardBattles">
-                            <div class="stat-title">Bitwy</div>
-                            <div class="stat-value" id="valBattles" aria-label="Liczba bitew">-</div>
+                            <div class="stat-title">Battles</div>
+                            <div class="stat-value" id="valBattles" aria-label="Number of battles">-</div>
                         </div>
                         <div class="stat-card" id="cardWn8">
                             <div class="stat-title">Global WN8</div>
@@ -79,16 +79,16 @@
                         </div>
                         <div class="stat-card" id="cardWinrate">
                             <div class="stat-title">Win Rate</div>
-                            <div class="stat-value" id="valWinrate" aria-label="Procent wygranych">-</div>
+                            <div class="stat-value" id="valWinrate" aria-label="Win percentage">-</div>
                         </div>
                         <div class="stat-card" id="cardMaxDmg">
                             <div class="stat-title">Max Damage</div>
-                            <div class="stat-value" id="valMaxDmg" aria-label="Maksymalne obrażenia">-</div>
+                            <div class="stat-value" id="valMaxDmg" aria-label="Max damage">-</div>
                             <div class="stat-sub" id="subMaxDmg"></div>
                         </div>
                         <div class="stat-card" id="cardMaxFrags">
                             <div class="stat-title">Max Frags</div>
-                            <div class="stat-value" id="valMaxFrags" aria-label="Maksymalne fragi">-</div>
+                            <div class="stat-value" id="valMaxFrags" aria-label="Max frags">-</div>
                             <div class="stat-sub" id="subMaxFrags"></div>
                         </div>
                     </div>
@@ -96,59 +96,59 @@
 
                 <section id="page-tanks" class="page" aria-labelledby="tanks-heading">
                     <div class="page-header">
-                        <h1 id="tanks-heading">Czolgi</h1>
+                        <h1 id="tanks-heading">Tanks</h1>
                     </div>
-                    <div class="filter-bar" aria-label="Filtry tabeli czołgów">
-                        <label for="filterSearch" class="visually-hidden">Szukaj czołgu</label>
-                        <input type="text" id="filterSearch" class="filter-input" placeholder="Szukaj czołgu...">
+                    <div class="filter-bar" aria-label="Tank table filters">
+                        <label for="filterSearch" class="visually-hidden">Search tank</label>
+                        <input type="text" id="filterSearch" class="filter-input" placeholder="Search tank...">
                         <div class="filter-group">
-                            <label for="filterTiers" class="filter-label">Poziomy:</label>
+                            <label for="filterTiers" class="filter-label">Tiers:</label>
                             <div class="checkable-combo" id="filterTiers" role="combobox" aria-expanded="false"></div>
                         </div>
                         <div class="filter-group">
-                            <label for="filterTypes" class="filter-label">Typy:</label>
+                            <label for="filterTypes" class="filter-label">Types:</label>
                             <div class="checkable-combo" id="filterTypes" role="combobox" aria-expanded="false"></div>
                         </div>
                         <div class="filter-group">
-                            <label for="filterNations" class="filter-label">Narody:</label>
+                            <label for="filterNations" class="filter-label">Nations:</label>
                             <div class="checkable-combo" id="filterNations" role="combobox" aria-expanded="false"></div>
                         </div>
                         <div class="filter-group">
-                            <label for="filterFav" class="filter-label">Ulubione:</label>
+                            <label for="filterFav" class="filter-label">Favorites:</label>
                             <select id="filterFav" class="filter-select">
-                                <option value="all">Wszystkie</option>
-                                <option value="fav">Tylko ulubione</option>
+                                <option value="all">All</option>
+                                <option value="fav">Favorites only</option>
                             </select>
                         </div>
                         <div class="filter-group">
-                            <label for="filterBattles" class="filter-label">Bitwy:</label>
+                            <label for="filterBattles" class="filter-label">Battles:</label>
                             <select id="filterBattles" class="filter-select">
-                                <option value="all">Wszystkie</option>
-                                <option value="lt50">< 50 bitew</option>
-                                <option value="ge50">50+ bitew</option>
+                                <option value="all">All</option>
+                                <option value="lt50">< 50 battles</option>
+                                <option value="ge50">50+ battles</option>
                             </select>
                         </div>
                         <div class="filter-group">
-                            <label for="filterNew" class="filter-label">Nowe:</label>
+                            <label for="filterNew" class="filter-label">New:</label>
                             <select id="filterNew" class="filter-select">
-                                <option value="all">Wszystkie</option>
-                                <option value="new">Tylko nowe</option>
+                                <option value="all">All</option>
+                                <option value="new">New only</option>
                             </select>
                         </div>
                     </div>
-                    <div class="table-wrapper" aria-label="Tabela statystyk czołgów">
-                        <table id="tankTable" caption="Statystyki czołgów gracza">
-                            <caption class="visually-hidden">Tabela czołgów z statystykami: ID, ulubione, MoE, naród, typ, poziom, nazwa, bitwy, wygrane, WN8, avg dmg, avg frags, ocena zabawy, ocena 경쟁owa</caption>
+                    <div class="table-wrapper" aria-label="Tank statistics table">
+                        <table id="tankTable" caption="Player tank statistics">
+                            <caption class="visually-hidden">Tank table with statistics: ID, favorites, MoE, nation, type, tier, name, battles, wins, WN8, avg dmg, avg frags, fun rating, competitive rating</caption>
                             <thead>
                                 <tr>
                                     <th scope="col" style="display:none">ID</th>
-                                    <th scope="col" data-sort-col="1" class="sortable">Ulubione <span class="sort-dir" id="sort-dir-1"></span></th>
+                                    <th scope="col" data-sort-col="1" class="sortable">Favorites <span class="sort-dir" id="sort-dir-1"></span></th>
                                     <th scope="col" data-sort-col="2" class="sortable">MoE <span class="sort-dir" id="sort-dir-2"></span></th>
-                                    <th scope="col" data-sort-col="3" class="sortable">Naród <span class="sort-dir" id="sort-dir-3"></span></th>
-                                    <th scope="col" data-sort-col="4" class="sortable">Typ <span class="sort-dir" id="sort-dir-4"></span></th>
-                                    <th scope="col" data-sort-col="5" class="sortable">Poziom <span class="sort-dir" id="sort-dir-5"></span></th>
-                                    <th scope="col" data-sort-col="6" class="sortable">Czołg <span class="sort-dir" id="sort-dir-6"></span></th>
-                                    <th scope="col" data-sort-col="7" class="sortable">Bitwy <span class="sort-dir" id="sort-dir-7"></span></th>
+                                    <th scope="col" data-sort-col="3" class="sortable">Nation <span class="sort-dir" id="sort-dir-3"></span></th>
+                                    <th scope="col" data-sort-col="4" class="sortable">Type <span class="sort-dir" id="sort-dir-4"></span></th>
+                                    <th scope="col" data-sort-col="5" class="sortable">Tier <span class="sort-dir" id="sort-dir-5"></span></th>
+                                    <th scope="col" data-sort-col="6" class="sortable">Tank <span class="sort-dir" id="sort-dir-6"></span></th>
+                                    <th scope="col" data-sort-col="7" class="sortable">Battles <span class="sort-dir" id="sort-dir-7"></span></th>
                                     <th scope="col" data-sort-col="8" class="sortable">Win Rate % <span class="sort-dir" id="sort-dir-8"></span></th>
                                     <th scope="col" data-sort-col="9" class="sortable">WN8 <span class="sort-dir" id="sort-dir-9"></span></th>
                                     <th scope="col" data-sort-col="10" class="sortable">Avg DMG <span class="sort-dir" id="sort-dir-10"></span></th>
@@ -166,32 +166,32 @@
     <div class="page-header">
         <h1 id="choose-tank-heading">Choose Tank</h1>
     </div>
-    <div class="choose-tank-filters" aria-label="Filtry wyboru czołgu">
+    <div class="choose-tank-filters" aria-label="Tank selection filters">
         <div class="filter-group">
-            <label for="chooseFav" class="filter-label">Ulubione:</label>
+            <label for="chooseFav" class="filter-label">Favorites:</label>
             <select id="chooseFav" class="filter-select">
-                <option value="all">Wszystkie</option>
-                <option value="fav">Tylko ulubione</option>
+                <option value="all">All</option>
+                <option value="fav">Favorites only</option>
             </select>
         </div>
         <div class="filter-group">
-            <label for="chooseBattles" class="filter-label">Bitwy:</label>
+            <label for="chooseBattles" class="filter-label">Battles:</label>
             <select id="chooseBattles" class="filter-select">
-                <option value="all">Wszystkie</option>
-                <option value="lt50">< 50 bitew</option>
-                <option value="ge50">50+ bitew</option>
+                <option value="all">All</option>
+                <option value="lt50">< 50 battles</option>
+                <option value="ge50">50+ battles</option>
             </select>
         </div>
         <div class="filter-group">
-            <label for="chooseTiers" class="filter-label">Poziomy:</label>
+            <label for="chooseTiers" class="filter-label">Tiers:</label>
             <div class="checkable-combo" id="chooseTiers" role="combobox" aria-expanded="false"></div>
         </div>
         <div class="filter-group">
-            <label for="chooseTypes" class="filter-label">Typy:</label>
+            <label for="chooseTypes" class="filter-label">Types:</label>
             <div class="checkable-combo" id="chooseTypes" role="combobox" aria-expanded="false"></div>
         </div>
         <div class="filter-group">
-            <label for="chooseNations" class="filter-label">Narody:</label>
+            <label for="chooseNations" class="filter-label">Nations:</label>
             <div class="checkable-combo" id="chooseNations" role="combobox" aria-expanded="false"></div>
         </div>
     </div>
@@ -203,41 +203,41 @@
 
 <section id="page-session" class="page" aria-labelledby="session-heading">
     <div class="page-header">
-        <h1 id="session-heading">Śledzenie sesji</h1>
+        <h1 id="session-heading">Session tracking</h1>
     </div>
     <div class="session-summary-card">
-        <div class="session-summary-label" id="sessionSummary" role="status">Brak danych sesji</div>
+        <div class="session-summary-label" id="sessionSummary" role="status">No session data</div>
     </div>
-    <div class="session-history" id="sessionHistory" aria-label="Historia sesji"></div>
+    <div class="session-history" id="sessionHistory" aria-label="Session history"></div>
 </section>
                 <section id="page-settings" class="page" aria-labelledby="settings-heading">
                     <div class="page-header">
-                        <h1 id="settings-heading">Ustawienia</h1>
+                        <h1 id="settings-heading">Settings</h1>
                     </div>
                     <div class="settings-panel">
                         <div class="setting-section">
-                            <h2>Konfiguracja API</h2>
+                            <h2>API Configuration</h2>
                             <div class="setting-item">
-                                <label for="apiKeyInput">Klucz API Wargaming</label>
-                                <input type="password" id="apiKeyInput" class="setting-input" placeholder="Wpisz klucz API" autocomplete="off">
-                                <button id="saveApiKeyBtn" class="setting-btn">Zapisz</button>
+                                <label for="apiKeyInput">Wargaming API Key</label>
+                                <input type="password" id="apiKeyInput" class="setting-input" placeholder="Enter API key" autocomplete="off">
+                                <button id="saveApiKeyBtn" class="setting-btn">Save</button>
                                 <span id="apiKeyStatus" class="setting-hint"></span>
                             </div>
-                            <p class="setting-hint">Klucz uzyskasz tutaj: <a href="https://developers.wargaming.net/" target="_blank" rel="noopener">Wargaming Developer Portal</a></p>
-                            <p class="setting-hint">Klucz przechowywany jest wyłącznie w Twojej przeglądarce (localStorage), nigdy nie jest wysyłany na żaden serwer.</p>
+                            <p class="setting-hint">Get your key here: <a href="https://developers.wargaming.net/" target="_blank" rel="noopener">Wargaming Developer Portal</a></p>
+                            <p class="setting-hint">The key is stored only in your browser (localStorage) and is never sent to any server.</p>
                         </div>
                         <div class="setting-section">
-                            <h2>Dane</h2>
-                            <button id="clearStorageBtn" class="setting-btn danger">Wyczyść wszystkie dane lokalne</button>
+                            <h2>Data</h2>
+                            <button id="clearStorageBtn" class="setting-btn danger">Clear all local data</button>
                         </div>
                         <div class="setting-section">
-                            <h2>Profile graczy</h2>
+                            <h2>Player profiles</h2>
                             <div id="profilesList"></div>
                         </div>
                         <div class="setting-section">
-                            <h2>O aplikacji</h2>
+                            <h2>About</h2>
                             <p>WoT Assistant Web v1.0</p>
-                            <p>Aplikacja webowa do statystyk World of Tanks działająca w przeglądarce.</p>
+                            <p>Web application for World of Tanks statistics running in your browser.</p>
                         </div>
                     </div>
                 </section>
@@ -253,7 +253,7 @@
         "applicationCategory": "GameApplication",
         "applicationSubCategory": "StrategyGame",
         "operatingSystem": "Any (Web Browser)",
-        "browserRequirements": "Wymaga przeglądarki z obsługą JavaScript i localStorage",
+        "browserRequirements": "Requires a browser with JavaScript and localStorage support",
         "offers": {
             "@type": "Offer",
             "price": "0",
@@ -264,14 +264,14 @@
             "name": "Mateusz Machowina",
             "url": "https://github.com/MateuszMachowina"
         },
-        "description": "Darmowa aplikacja webowa do statystyk World of Tanks. Sprawdź WN8, WTR, win rate i statystyki czołgów bezpośrednio w przeglądarce.",
+        "description": "Free web application for World of Tanks statistics. Check WN8, WTR, win rate and tank stats directly in your browser.",
         "url": "https://mateuszmachowina.github.io/wot-web-assistant/",
         "sameAs": [
             "https://github.com/MateuszMachowina",
             "https://developers.wargaming.net/"
         ],
-        "keywords": ["World of Tanks", "WoT", "WN8", "WTR", "statystyki czołgów", "WoT Assistant"],
-        "inLanguage": "pl-PL",
+        "keywords": ["World of Tanks", "WoT", "WN8", "WTR", "tank stats", "WoT Assistant"],
+        "inLanguage": "en-US",
         "isFamilyFriendly": true
     }
     </script>

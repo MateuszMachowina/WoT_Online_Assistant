@@ -1,7 +1,7 @@
 const API = {
     async searchPlayer(nick) {
         const apiKey = DB.getApiKey();
-        if (!apiKey) throw new Error('API Key nie ustawiony. Wprowadź go w zakładce Settings → API Configuration.');
+        if (!apiKey) throw new Error('API key not set. Enter it in the Settings → API Configuration tab.');
 
         console.log('[API] searchPlayer:', nick);
 
@@ -11,12 +11,12 @@ const API = {
         const res = await fetch(url);
         console.log('[API] searchPlayer status:', res.status);
 
-        if (!res.ok) throw new Error(`Błąd API (${res.status}): ${res.statusText}`);
+        if (!res.ok) throw new Error(`API error (${res.status}): ${res.statusText}`);
 
         const data = await res.json();
         console.log('[API] searchPlayer response:', data);
 
-        if (!data.data || data.data.length === 0) throw new Error('Nie znaleziono gracza.');
+        if (!data.data || data.data.length === 0) throw new Error('Player not found.');
 
         const accId = data.data[0].account_id;
         const fetchedNick = data.data[0].nickname;
@@ -27,7 +27,7 @@ const API = {
 
     async syncPlayer(accountId, nickname) {
         const apiKey = DB.getApiKey();
-        if (!apiKey) throw new Error('API Key nie ustawiony.');
+        if (!apiKey) throw new Error('API key not set.');
 
         console.log('[API] syncPlayer:', accountId, nickname);
 
@@ -44,13 +44,13 @@ const API = {
         console.log('[API] statuses:', responses.map(r => r.status));
 
         for (const r of responses) {
-            if (!r.ok) throw new Error(`Błąd API (${r.status}): ${r.statusText}`);
+            if (!r.ok) throw new Error(`API error (${r.status}): ${r.statusText}`);
         }
 
         const [infoData, wtrData, tanksData, achData] = await Promise.all(responses.map(r => r.json()));
 
         const playerInfo = infoData.data[String(accountId)];
-        if (!playerInfo) throw new Error('Brak danych gracza.');
+        if (!playerInfo) throw new Error('No player data.');
 
         const stats = playerInfo.statistics.all;
         const tanks = tanksData.data[String(accountId)] || [];
@@ -65,7 +65,7 @@ const API = {
             for (let i = 0; i < missing.length; i += 100) {
                 const chunk = missing.slice(i, i + 100).join(',');
                 const detailsRes = await fetch(`${CONFIG.API_URL}/encyclopedia/vehicles/?application_id=${encodeURIComponent(apiKey)}&tank_id=${chunk}&fields=name,tier,type,nation,images`);
-                if (!detailsRes.ok) throw new Error(`Błąd encyclopedia (${detailsRes.status})`);
+                if (!detailsRes.ok) throw new Error(`Encyclopedia error (${detailsRes.status})`);
                 const details = await detailsRes.json();
                 if (details.data) DB.insertTanksDict(details.data);
             }

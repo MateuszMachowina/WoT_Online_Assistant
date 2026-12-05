@@ -101,15 +101,15 @@ const UI = {
         document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
             const key = document.getElementById('apiKeyInput').value.trim();
             if (!key) {
-                this.showApiKeyStatus('Wpisz klucz API', 'error');
+                this.showApiKeyStatus('Enter API key', 'error');
                 return;
             }
             DB.setApiKey(key);
-            this.showApiKeyStatus('Klucz zapisany w przeglądarce', 'success');
+            this.showApiKeyStatus('Key saved in browser', 'success');
         });
 
         document.getElementById('clearStorageBtn').addEventListener('click', () => {
-            if (confirm('Czy na pewno chcesz usunąć wszystkie dane z przeglądarki?')) {
+            if (confirm('Are you sure you want to delete all data from the browser?')) {
                 STORAGE.clear();
                 location.reload();
             }
@@ -120,7 +120,7 @@ const UI = {
         const key = DB.getApiKey();
         if (key) {
             document.getElementById('apiKeyInput').value = key;
-            this.showApiKeyStatus('Klucz API ustawiony', 'success');
+            this.showApiKeyStatus('API key set', 'success');
         }
     },
 
@@ -276,11 +276,11 @@ const UI = {
         console.log('[UI] handleSync:', nick);
         if (!nick.trim()) return;
         if (!DB.getApiKey()) {
-            this.setStatus('Ustaw klucz API w ustawieniach', 'error');
+            this.setStatus('Set API key in settings', 'error');
             return;
         }
 
-        this.setStatus('Synchronizacja...');
+        this.setStatus('Synchronizing...');
         document.getElementById('syncBtn').disabled = true;
 
         try {
@@ -307,9 +307,9 @@ const UI = {
             this.updateDashboard(result);
             this.loadTankTable();
             this.updateSessionView();
-            this.setStatus(`Zalogowano: ${nickname}`);
+            this.setStatus(`Logged in: ${nickname}`);
         } catch (e) {
-            this.setStatus(`Błąd: ${e.message}`, 'error');
+            this.setStatus(`Error: ${e.message}`, 'error');
         } finally {
             document.getElementById('syncBtn').disabled = false;
         }
@@ -328,7 +328,7 @@ const UI = {
         const p = players[accountId];
         if (!p) return;
         const nickname = p.nickname;
-        if (!confirm(`Czy na pewno chcesz usunąć gracza '${nickname}' i wszystkie jego dane?`)) return;
+        if (!confirm(`Are you sure you want to delete player '${nickname}' and all their data?`)) return;
 
         DB.deletePlayer(accountId);
 
@@ -347,7 +347,7 @@ const UI = {
         document.getElementById('tankTableBody').innerHTML = '';
         document.getElementById('sessionSummary').textContent = 'No session data';
         document.getElementById('sessionHistory').innerHTML = '';
-        this.setStatus(`Gracz ${nickname} usunięty`);
+        this.setStatus(`Player ${nickname} deleted`);
         this.renderProfilesList();
     },
 
@@ -363,17 +363,17 @@ const UI = {
         const entries = Object.entries(players);
 
         if (entries.length === 0) {
-            container.innerHTML = '<p class="setting-hint">Brak zsynchronizowanych profili.</p>';
+            container.innerHTML = '<p class="setting-hint">No synchronized profiles.</p>';
             return;
         }
 
         const rows = entries.map(([accountId, p]) => {
-            const isActive = accountId === this.currentAccountId ? ' (aktywny)' : '';
+            const isActive = accountId === this.currentAccountId ? ' (active)' : '';
             return `
                 <div class="profile-entry">
                     <span class="profile-nick" data-account="${accountId}" style="cursor:pointer">${p.nickname}${isActive}</span>
                     <span class="profile-id">ID: ${accountId}</span>
-                    <button class="setting-btn danger profile-delete-btn" data-account="${accountId}" title="Usuń gracza i wszystkie dane">Usuń</button>
+                    <button class="setting-btn danger profile-delete-btn" data-account="${accountId}" title="Delete player and all data">Delete</button>
                 </div>
             `;
         }).join('');
@@ -455,7 +455,7 @@ const UI = {
             });
 
             if (filtered.length === 0) {
-                resultContainer.innerHTML = '<div class="choose-tank-no-result">Brak czołgów spełniających filtry.</div>';
+                resultContainer.innerHTML = '<div class="choose-tank-no-result">No tanks match the filters.</div>';
                 resultContainer.className = 'choose-tank-result visible';
                 return;
             }
@@ -481,7 +481,7 @@ const UI = {
                 </div>
                 <div class="choose-tank-stats">
                     <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Bitwy</div>
+                        <div class="choose-tank-stat-title">Battles</div>
                         <div class="choose-tank-stat-value">${battles}</div>
                     </div>
                     <div class="choose-tank-stat-card">
@@ -501,11 +501,11 @@ const UI = {
                         <div class="choose-tank-stat-value">${avgFrags.toFixed(2)}</div>
                     </div>
                     <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Poziom</div>
+                        <div class="choose-tank-stat-title">Tier</div>
                         <div class="choose-tank-stat-value">${tier}</div>
                     </div>
                     <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Typ</div>
+                        <div class="choose-tank-stat-title">Type</div>
                         <div class="choose-tank-stat-value">${type}</div>
                     </div>
                 </div>
@@ -513,7 +513,7 @@ const UI = {
             resultContainer.className = 'choose-tank-result visible';
         } catch (e) {
             console.error('chooseRandomTank error:', e);
-            resultContainer.innerHTML = '<div class="choose-tank-no-result">Błąd podczas losowania czołgu.</div>';
+            resultContainer.innerHTML = '<div class="choose-tank-no-result">Error while picking a random tank.</div>';
             resultContainer.className = 'choose-tank-result visible';
         } finally {
             btn.classList.remove('loading');
@@ -538,7 +538,7 @@ const UI = {
         this.loadTankTable();
         this.updateDashboard();
         this.updateSessionView();
-        this.setStatus(`Przełączono na gracza ${p.nickname}`);
+        this.setStatus(`Switched to player ${p.nickname}`);
 
         // przejdź na zakładkę tanks żeby zobaczyć dane
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -829,7 +829,7 @@ const UI = {
         snaps.forEach(snap => {
             const card = document.createElement('div');
             card.className = 'session-card';
-            const ts = new Date(snap[2]).toLocaleString('pl-PL');
+            const ts = new Date(snap[2]).toLocaleString('en-US');
             const wr = snap[3] > 0 ? (snap[4] / snap[3] * 100) : 0;
             card.innerHTML = `<strong>Profile:</strong> ${this.currentNickname} | <strong>Date:</strong> ${ts} | <strong>Battles:</strong> ${snap[3]} | <strong>WN8:</strong> ${snap[5]} | <strong>WR:</strong> ${wr.toFixed(2)}%`;
             container.appendChild(card);

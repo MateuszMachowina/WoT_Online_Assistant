@@ -1,5 +1,7 @@
 # WoT Online Assistant
 
+Web application for World of Tanks statistics running in your browser.
+
 [🎮 Click here to launch the app!](https://mateuszmachowina.github.io/WoT_Online_Assistant/)
 
 ## 🎯 Features

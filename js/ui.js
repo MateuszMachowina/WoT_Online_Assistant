@@ -129,6 +129,29 @@ const UI = {
             btn.addEventListener('click', () => this.switchPage(btn.dataset.page));
         });
 
+        // Filter toggle buttons for mobile
+        const filterToggleBtn = document.getElementById('filterToggleBtn');
+        const filterBarContent = document.getElementById('filterBarContent');
+        if (filterToggleBtn && filterBarContent) {
+            filterToggleBtn.addEventListener('click', () => {
+                const isExpanded = filterBarContent.classList.toggle('expanded');
+                filterToggleBtn.setAttribute('aria-expanded', isExpanded);
+                filterToggleBtn.querySelector('.hamburger-icon').style.display = isExpanded ? 'none' : 'block';
+                filterToggleBtn.querySelector('.close-icon').style.display = isExpanded ? 'block' : 'none';
+            });
+        }
+
+        const chooseFilterToggleBtn = document.getElementById('chooseFilterToggleBtn');
+        const chooseFilterContent = document.getElementById('chooseFilterContent');
+        if (chooseFilterToggleBtn && chooseFilterContent) {
+            chooseFilterToggleBtn.addEventListener('click', () => {
+                const isExpanded = chooseFilterContent.classList.toggle('expanded');
+                chooseFilterToggleBtn.setAttribute('aria-expanded', isExpanded);
+                chooseFilterToggleBtn.querySelector('.hamburger-icon').style.display = isExpanded ? 'none' : 'block';
+                chooseFilterToggleBtn.querySelector('.close-icon').style.display = isExpanded ? 'block' : 'none';
+            });
+        }
+
         const filterInputs = [
             { id: 'filterSearch', event: 'input', key: 'search' },
             { id: 'filterFav', event: 'change', key: 'favOnly' },

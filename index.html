@@ -99,41 +99,55 @@
                         <h1 id="tanks-heading">Tanks</h1>
                     </div>
                     <div class="filter-bar" aria-label="Tank table filters">
-                        <label for="filterSearch" class="visually-hidden">Search tank</label>
-                        <input type="text" id="filterSearch" class="filter-input" placeholder="Search tank...">
-                        <div class="filter-group">
-                            <label for="filterTiers" class="filter-label">Tiers:</label>
-                            <div class="checkable-combo" id="filterTiers" role="combobox" aria-expanded="false"></div>
-                        </div>
-                        <div class="filter-group">
-                            <label for="filterTypes" class="filter-label">Types:</label>
-                            <div class="checkable-combo" id="filterTypes" role="combobox" aria-expanded="false"></div>
-                        </div>
-                        <div class="filter-group">
-                            <label for="filterNations" class="filter-label">Nations:</label>
-                            <div class="checkable-combo" id="filterNations" role="combobox" aria-expanded="false"></div>
-                        </div>
-                        <div class="filter-group">
-                            <label for="filterFav" class="filter-label">Favorites:</label>
-                            <select id="filterFav" class="filter-select">
-                                <option value="all">All</option>
-                                <option value="fav">Favorites only</option>
-                            </select>
-                        </div>
-                        <div class="filter-group">
-                            <label for="filterBattles" class="filter-label">Battles:</label>
-                            <select id="filterBattles" class="filter-select">
-                                <option value="all">All</option>
-                                <option value="lt50">< 50 battles</option>
-                                <option value="ge50">50+ battles</option>
-                            </select>
-                        </div>
-                        <div class="filter-group">
-                            <label for="filterNew" class="filter-label">New:</label>
-                            <select id="filterNew" class="filter-select">
-                                <option value="all">All</option>
-                                <option value="new">New only</option>
-                            </select>
+                        <button class="filter-toggle-btn" id="filterToggleBtn" aria-label="Toggle filters" aria-expanded="false" aria-controls="filterBarContent">
+                            <svg class="hamburger-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <line x1="3" y1="18" x2="21" y2="18"></line>
+                            </svg>
+                            <svg class="close-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:none;">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            <span class="filter-toggle-text">Filters</span>
+                        </button>
+                        <div class="filter-bar-content" id="filterBarContent">
+                            <label for="filterSearch" class="visually-hidden">Search tank</label>
+                            <input type="text" id="filterSearch" class="filter-input" placeholder="Search tank...">
+                            <div class="filter-group">
+                                <label for="filterTiers" class="filter-label">Tiers:</label>
+                                <div class="checkable-combo" id="filterTiers" role="combobox" aria-expanded="false"></div>
+                            </div>
+                            <div class="filter-group">
+                                <label for="filterTypes" class="filter-label">Types:</label>
+                                <div class="checkable-combo" id="filterTypes" role="combobox" aria-expanded="false"></div>
+                            </div>
+                            <div class="filter-group">
+                                <label for="filterNations" class="filter-label">Nations:</label>
+                                <div class="checkable-combo" id="filterNations" role="combobox" aria-expanded="false"></div>
+                            </div>
+                            <div class="filter-group">
+                                <label for="filterFav" class="filter-label">Favorites:</label>
+                                <select id="filterFav" class="filter-select">
+                                    <option value="all">All</option>
+                                    <option value="fav">Favorites only</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="filterBattles" class="filter-label">Battles:</label>
+                                <select id="filterBattles" class="filter-select">
+                                    <option value="all">All</option>
+                                    <option value="lt50">< 50 battles</option>
+                                    <option value="ge50">50+ battles</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="filterNew" class="filter-label">New:</label>
+                                <select id="filterNew" class="filter-select">
+                                    <option value="all">All</option>
+                                    <option value="new">New only</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
                     <div class="table-wrapper" aria-label="Tank statistics table">
@@ -167,32 +181,46 @@
         <h1 id="choose-tank-heading">Choose Tank</h1>
     </div>
     <div class="choose-tank-filters" aria-label="Tank selection filters">
-        <div class="filter-group">
-            <label for="chooseFav" class="filter-label">Favorites:</label>
-            <select id="chooseFav" class="filter-select">
-                <option value="all">All</option>
-                <option value="fav">Favorites only</option>
-            </select>
-        </div>
-        <div class="filter-group">
-            <label for="chooseBattles" class="filter-label">Battles:</label>
-            <select id="chooseBattles" class="filter-select">
-                <option value="all">All</option>
-                <option value="lt50">< 50 battles</option>
-                <option value="ge50">50+ battles</option>
-            </select>
-        </div>
-        <div class="filter-group">
-            <label for="chooseTiers" class="filter-label">Tiers:</label>
-            <div class="checkable-combo" id="chooseTiers" role="combobox" aria-expanded="false"></div>
-        </div>
-        <div class="filter-group">
-            <label for="chooseTypes" class="filter-label">Types:</label>
-            <div class="checkable-combo" id="chooseTypes" role="combobox" aria-expanded="false"></div>
-        </div>
-        <div class="filter-group">
-            <label for="chooseNations" class="filter-label">Nations:</label>
-            <div class="checkable-combo" id="chooseNations" role="combobox" aria-expanded="false"></div>
+        <button class="filter-toggle-btn" id="chooseFilterToggleBtn" aria-label="Toggle filters" aria-expanded="false" aria-controls="chooseFilterContent">
+            <svg class="hamburger-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            <svg class="close-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:none;">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+            <span class="filter-toggle-text">Filters</span>
+        </button>
+        <div class="filter-bar-content" id="chooseFilterContent">
+            <div class="filter-group">
+                <label for="chooseFav" class="filter-label">Favorites:</label>
+                <select id="chooseFav" class="filter-select">
+                    <option value="all">All</option>
+                    <option value="fav">Favorites only</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="chooseBattles" class="filter-label">Battles:</label>
+                <select id="chooseBattles" class="filter-select">
+                    <option value="all">All</option>
+                    <option value="lt50">< 50 battles</option>
+                    <option value="ge50">50+ battles</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="chooseTiers" class="filter-label">Tiers:</label>
+                <div class="checkable-combo" id="chooseTiers" role="combobox" aria-expanded="false"></div>
+            </div>
+            <div class="filter-group">
+                <label for="chooseTypes" class="filter-label">Types:</label>
+                <div class="checkable-combo" id="chooseTypes" role="combobox" aria-expanded="false"></div>
+            </div>
+            <div class="filter-group">
+                <label for="chooseNations" class="filter-label">Nations:</label>
+                <div class="checkable-combo" id="chooseNations" role="combobox" aria-expanded="false"></div>
+            </div>
         </div>
     </div>
     <div class="choose-tank-center">

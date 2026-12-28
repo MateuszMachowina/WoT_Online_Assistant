@@ -1,4 +1,4 @@
-const UI = {
+﻿const UI = {
     _updatingCombo: false,
     currentAccountId: null,
     seenTankIds: null,
@@ -20,6 +20,7 @@ const UI = {
         favOnly: true,
         minBattles: 0
     },
+    tierListFilters: { search: '', tiers: [], types: [], nations: [], favOnly: true, minBattles: 0, maxBattles: 49 },
 
     init() {
         this.bindEvents();
@@ -128,6 +129,28 @@ const UI = {
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.addEventListener('click', () => this.switchPage(btn.dataset.page));
         });
+        document.getElementById('tierListNew').addEventListener('click', () => this.newTierList());
+        document.getElementById('tierListDelete').addEventListener('click', () => this.deleteTierList());
+        document.getElementById('tierListSelect').addEventListener('change', e => this.selectTierList(e.target.value));
+        document.getElementById('tierListName').addEventListener('input', e => this.updateTierListName(e.target.value));
+        document.getElementById('tankTableBody').addEventListener('click', e => {
+            const starDiv = e.target.closest('.stars');
+            if (!starDiv || !e.currentTarget.contains(starDiv)) return;
+            const star = e.target.closest('.star');
+            const stars = Array.from(starDiv.querySelectorAll('.star'));
+            const rating = star && stars.includes(star)
+                ? stars.indexOf(star) + 1
+                : Math.min(5, Math.max(1, Math.ceil((e.clientX - starDiv.getBoundingClientRect().left) / (starDiv.getBoundingClientRect().width / 5))));
+            const tankId = Number(starDiv.dataset.tank);
+            const category = starDiv.dataset.col;
+            if (!Number.isFinite(tankId) || !['fun','comp'].includes(category)) return;
+            const activeStars = '<span class="star active">★</span>'.repeat(rating);
+            const inactiveStars = '<span class="star">☆</span>'.repeat(5 - rating);
+            starDiv.dataset.rating = rating;
+            starDiv.style.setProperty('--star-color', this.ratingColor(rating));
+            starDiv.innerHTML = activeStars + inactiveStars;
+            DB.updateRating(this.currentAccountId, tankId, category, rating);
+        });
 
         // Filter toggle buttons for mobile
         const filterToggleBtn = document.getElementById('filterToggleBtn');
@@ -151,6 +174,35 @@ const UI = {
                 chooseFilterToggleBtn.querySelector('.close-icon').style.display = isExpanded ? 'block' : 'none';
             });
         }
+
+        const tierListFilterToggleBtn = document.getElementById('tierListFilterToggleBtn');
+        const tierListFilterContent = document.getElementById('tierListFilterContent');
+        tierListFilterToggleBtn.addEventListener('click', () => {
+            const isExpanded = tierListFilterContent.classList.toggle('expanded');
+            tierListFilterToggleBtn.setAttribute('aria-expanded', isExpanded);
+            tierListFilterToggleBtn.querySelector('.hamburger-icon').style.display = isExpanded ? 'none' : 'block';
+            tierListFilterToggleBtn.querySelector('.close-icon').style.display = isExpanded ? 'block' : 'none';
+        });
+        document.getElementById('tierTankSearch').addEventListener('input', e => {
+            this.tierListFilters.search = e.target.value;
+            this.saveTierListFilters();
+            this.renderTierList();
+        });
+        document.getElementById('tierListFav').addEventListener('change', e => {
+            this.tierListFilters.favOnly = e.target.value === 'fav';
+            this.saveTierListFilters();
+            this.renderTierList();
+        });
+        document.getElementById('tierListBattles').addEventListener('change', e => {
+            const value = e.target.value;
+            this.tierListFilters.minBattles = value === 'ge50' ? 50 : 0;
+            this.tierListFilters.maxBattles = value === 'lt50' ? 49 : 0;
+            this.saveTierListFilters();
+            this.renderTierList();
+        });
+        [['tierListTiers','tiers'],['tierListTypes','types'],['tierListNations','nations']].forEach(([id,key]) => {
+            document.getElementById(id).addEventListener('change', () => this.onTierListComboChange(id,key));
+        });
 
         const filterInputs = [
             { id: 'filterSearch', event: 'input', key: 'search' },
@@ -361,12 +413,67 @@ const UI = {
         if (page === 'session' && this.currentAccountId) this.updateSessionView();
         if (page === 'tanks' && this.currentAccountId) {
             this.seenTankIds = DB.getSeenTankIds(this.currentAccountId);
+            await this.refreshTierTankDetails();
             this.loadTankTable();
         }
         if (page === 'settings') this.renderProfilesList();
-        if (page === 'choose-tank') this.initChooseTank();
+        if (page === 'choose-tank') { await this.refreshTierTankDetails(); this.initChooseTank(); }
+        if (page === 'tier-list') this.initTierLists();
     },
 
+    tierLists: [], activeTierListId: null, tierNames: ['S','A','B','C','D','E','F'],
+    defaultTierListFilters() { return {search:'',tiers:[],types:[],nations:[],favOnly:true,minBattles:0,maxBattles:49}; },
+    initTierListFilters() { const legacy=STORAGE.get('wot_web_tier_list_filters',null); this.tierLists.forEach(list=>{list.filters=Object.assign(this.defaultTierListFilters(),list.filters||(list.id===this.activeTierListId&&legacy?legacy:{}));}); STORAGE.remove('wot_web_tier_list_filters'); this.buildCheckableCombo('tierListTiers',['All Tiers','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']); this.buildCheckableCombo('tierListTypes',['All Types','Light Tank','Medium Tank','Heavy Tank','Tank Destroyer','Artillery']); this.buildCheckableCombo('tierListNations',['All Nations',...CONFIG.NATION_LIST]); this.loadActiveTierListFilters(); },
+    loadActiveTierListFilters() { const list=this.activeTierList(); this.tierListFilters=Object.assign(this.defaultTierListFilters(),list?.filters||{}); if(list)list.filters=this.tierListFilters; this.setComboSelection('tierListTiers',this.tierListFilters.tiers); this.setComboSelection('tierListTypes',this.tierListFilters.types); this.setComboSelection('tierListNations',this.tierListFilters.nations); document.getElementById('tierTankSearch').value=this.tierListFilters.search; document.getElementById('tierListFav').value=this.tierListFilters.favOnly?'fav':'all'; document.getElementById('tierListBattles').value=this.battlesSelectValue(this.tierListFilters); },
+    saveTierListFilters() { const list=this.activeTierList(); if(!list)return; list.filters=Object.assign({},this.tierListFilters); this.persistTierLists(); },
+    onTierListComboChange(id,key) { const input=document.getElementById(id).querySelector('input[type="text"]'); const value=input?.dataset.checked; this.tierListFilters[key]=value==='all'||value==='none'?[]:Array.from(document.getElementById(id).querySelectorAll('input[type="checkbox"]:checked')).map(cb=>cb.value); this.saveTierListFilters(); this.renderTierList(); },
+    async initTierLists() { const saved=STORAGE.get('wot_web_tier_lists',null); this.tierLists=Array.isArray(saved)?saved:[]; this.activeTierListId=STORAGE.get('wot_web_active_tier_list_id',this.activeTierListId); if(saved===null){this.tierLists=[{id:String(Date.now()),name:'My Tier List',tiers:Object.fromEntries(this.tierNames.map(t=>[t,[]]))}];this.activeTierListId=this.tierLists[0].id;} else if(!this.tierLists.some(x=>x.id===this.activeTierListId))this.activeTierListId=this.tierLists[0]?.id||null; this.tierLists.forEach(l=>{if(l.name==='Moja tier lista')l.name='My Tier List';l.tiers||={};this.tierNames.forEach(t=>l.tiers[t]||=[])}); this.persistTierLists();STORAGE.set('wot_web_active_tier_list_id',this.activeTierListId); this.initTierListFilters();this.persistTierLists(); await this.refreshTierTankDetails(); this.populateTierFilters();this.renderTierList(); },
+    async refreshTierTankDetails() { if (!this.currentAccountId || !DB.getApiKey()) return; const ids=DB.getAllPlayerTanks(this.currentAccountId).map(r=>r[0]); const missing=DB.getMissingTankIds(ids); for(let i=0;i<missing.length;i+=100){try{const url=`${CONFIG.API_URL}/encyclopedia/vehicles/?application_id=${encodeURIComponent(DB.getApiKey())}&tank_id=${missing.slice(i,i+100).join(',')}&fields=name,tier,type,nation,is_premium,images.big_icon,images.contour_icon`;const res=await fetch(url);if(!res.ok)continue;const data=await res.json();if(data.data)DB.insertTanksDict(data.data)}catch(e){console.warn('Tier list tank details unavailable',e)}} },
+    activeTierList(){return this.tierLists.find(x=>x.id===this.activeTierListId)}, persistTierLists(){STORAGE.set('wot_web_tier_lists',this.tierLists)},
+    updateTierListName(name){const list=this.activeTierList();if(!list)return;list.name=name;this.persistTierLists();const select=document.getElementById('tierListSelect');const option=select.options[select.selectedIndex];if(option)option.textContent=name.trim()||'Untitled List'},
+    newTierList(){const l={id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name:'',tiers:Object.fromEntries(this.tierNames.map(t=>[t,[]])),filters:this.defaultTierListFilters()};this.tierLists.push(l);this.activeTierListId=l.id;this.tierListFilters=l.filters;this.persistTierLists();STORAGE.set('wot_web_active_tier_list_id',l.id);this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList();document.getElementById('tierListName').focus()},
+    deleteTierList(){if(!this.activeTierListId)return;this.tierLists=this.tierLists.filter(x=>x.id!==this.activeTierListId);this.activeTierListId=this.tierLists[0]?.id||null;this.persistTierLists();STORAGE.set('wot_web_active_tier_list_id',this.activeTierListId);this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList()},
+    selectTierList(id){if(!this.tierLists.some(list=>list.id===id))return;this.activeTierListId=id;STORAGE.set('wot_web_active_tier_list_id',id);this.loadActiveTierListFilters();this.renderTierList()},
+    populateTierFilters(){const s=document.getElementById('tierListSelect');s.innerHTML=this.tierLists.map(l=>'<option value="'+l.id+'">'+this.escapeTierText(l.name||'Untitled List')+'</option>').join('');s.value=this.activeTierListId},
+    escapeTierText(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))},
+    tierTankCard(t,row,tanksDict){const[id,b,w]=row,d=tanksDict[id]||{},n=d.name||'Tank '+id,vehicleTier=CONFIG.TIER_MAP[d.tier]||d.tier||'?',moe=Number(row[10])||0,winRate=b?(w/b*100):0,typeColor=d.is_premium?'#e9b949':'#8b949e',moeLines=moe>0?'<div class="moe-line"></div>'.repeat(moe):'<span class="moe-empty">-</span>';return '<article class="tier-tank-card" draggable="true" data-tank="'+id+'"><img class="tier-tank-icon" src="'+(d.image_big_url||d.image_url||'')+'" alt="Tank icon: '+this.escapeTierText(n)+'" onerror="this.style.display=\'none\'"><div class="tier-tank-heading '+(d.is_premium?'premium-tank-heading':'')+'"><span class="tier-tank-vehicle-tier">'+this.escapeTierText(vehicleTier)+'</span><span class="tier-tank-type">'+this.typeSvg(d.type,typeColor)+'</span><span class="tier-tank-name">'+this.escapeTierText(n)+'</span></div><div class="tier-tank-card-stats"><div class="wr-bar"><div class="wr-fill" style="width:'+winRate+'%;background:'+getWn8Color(Math.round(winRate*40))+'"></div><div class="wr-text">WR '+winRate.toFixed(1)+'%</div></div><div class="tier-tank-card-stat-row"><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">Battles</div><div class="tier-tank-stat-value">'+b+'</div></div><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">MoE</div><div class="moe-lines moe-'+moe+'">'+moeLines+'</div></div></div></div></article>'},
+    renderTierList() {
+        const list=this.activeTierList();
+        if(!list){document.getElementById('tierListName').value='';document.getElementById('tierTankPicker').innerHTML='<div class="tierlist-empty">Create a tier list to get started.</div>';document.getElementById('tierListBoard').innerHTML='';document.getElementById('tierListSelect').disabled=true;document.getElementById('tierListDelete').disabled=true;return;}
+        document.getElementById('tierListSelect').disabled=false;document.getElementById('tierListDelete').disabled=false;
+        document.getElementById('tierListSelect').value=list.id;
+        document.getElementById('tierListName').value=list.name||'';
+        const rows=this.currentAccountId?DB.getAllPlayerTanks(this.currentAccountId):[];
+        const dict=DB.getTanksDict(), assigned=new Set(Object.values(list.tiers).flat().map(Number));
+        const f=this.tierListFilters, typeCodes=f.types.map(type=>CONFIG.TYPE_MAP_REVERSE[type]||type), nationCodes=f.nations.map(nation=>nation.toLowerCase());
+        const matches=rows.filter(row=>{
+            const tankId=row[0], tank=dict[tankId]||{}, name=(tank.name||'').toLowerCase();
+            const tier=CONFIG.TIER_MAP[tank.tier]||tank.tier;
+            if(assigned.has(Number(tankId))) return false;
+            if(f.search&&!name.includes(f.search.trim().toLowerCase())) return false;
+            if(f.tiers.length&&!f.tiers.includes(tier)) return false;
+            if(f.types.length&&!typeCodes.includes(tank.type)) return false;
+            if(f.nations.length&&!nationCodes.includes((tank.nation||'').toLowerCase())) return false;
+            if(f.favOnly&&!row[9]) return false;
+            if(f.minBattles>0&&row[1]<f.minBattles) return false;
+            if(f.maxBattles>0&&row[1]>f.maxBattles) return false;
+            return true;
+        });
+        const picker=document.getElementById('tierTankPicker');
+        picker.innerHTML=matches.length?matches.map(row=>this.tierTankCard('',row,dict)).join(''):'<div class="tierlist-empty">'+(rows.length?'No tanks match the filters.':'Sync an account to load tanks.')+'</div>';
+        document.getElementById('tierListBoard').innerHTML=this.tierNames.map(tier=>'<section class="tier-row tier-row-'+tier.toLowerCase()+'" data-drop-tier="'+tier+'"><h2>'+tier+'</h2><div class="tier-row-cards">'+(list.tiers[tier]||[]).map(id=>{const row=rows.find(item=>Number(item[0])===Number(id));return row?this.tierTankCard(tier,row,dict):''}).join('')+'</div></section>').join('');
+        picker.dataset.dropTier='';
+        const zones=[picker,...document.querySelectorAll('.tier-row')];
+        document.querySelectorAll('.tier-tank-card[draggable="true"]').forEach(card=>{
+            card.addEventListener('dragstart',event=>{event.dataTransfer.setData('text/plain',card.dataset.tank);event.dataTransfer.effectAllowed='move';card.classList.add('dragging')});
+            card.addEventListener('dragend',()=>card.classList.remove('dragging'));
+        });
+        zones.forEach(zone=>{
+            zone.addEventListener('dragover',event=>{event.preventDefault();zone.classList.add('drag-over')});
+            zone.addEventListener('dragleave',event=>{if(!zone.contains(event.relatedTarget))zone.classList.remove('drag-over')});
+            zone.addEventListener('drop',event=>{event.preventDefault();zone.classList.remove('drag-over');const id=Number(event.dataTransfer.getData('text/plain'));if(!id)return;this.tierNames.forEach(tier=>list.tiers[tier]=list.tiers[tier].filter(item=>Number(item)!==id));const target=zone.dataset.dropTier;if(target)list.tiers[target].push(id);this.persistTierLists();this.renderTierList()});
+        });
+    },
     async restoreLastPlayer() {
         await DB.init();
         const last = DB.getLastPlayer();
@@ -446,6 +553,7 @@ const UI = {
         this.currentNickname = null;
         document.getElementById('nickInput').value = '';
         document.getElementById('dashNickname').textContent = '-';
+        document.getElementById('dashNickname').style.color = '';
         document.getElementById('valWtr').textContent = '-';
         document.getElementById('valBattles').textContent = '-';
         document.getElementById('valWn8').textContent = '-';
@@ -575,48 +683,31 @@ const UI = {
             const dict = tanksDict[tankId] || {};
             const name = dict.name || `Tank ${tankId}`;
             const tier = CONFIG.TIER_MAP[dict.tier] || dict.tier || '?';
-            const type = CONFIG.TYPE_MAP[dict.type] || dict.type || '?';
-            const nation = dict.nation || '?';
-            const imageUrl = dict.image_url || '';
+            const imageUrl = dict.image_big_url || dict.image_url || '';
 
             const winRate = battles > 0 ? (wins / battles * 100) : 0;
             const avgDmg = battles > 0 ? (damage / battles) : 0;
-            const avgFrags = battles > 0 ? (frags / battles) : 0;
             const tankWn8 = calculateTankWn8(tankId, battles, wins, damage, frags, spotted, defPts, expectedValues);
+            const moeLines = moe > 0 ? '<div class="moe-line"></div>'.repeat(moe) : '<span class="moe-empty">-</span>';
 
             resultContainer.innerHTML = `
                 <div class="choose-tank-tank-info">
-                    <img src="${imageUrl}" class="tank-icon choose-tank-tank-icon" alt="${name}" onerror="this.style.display='none'">
-                    <span class="choose-tank-tank-name">${name}</span>
+                    <img src="${imageUrl}" class="choose-tank-tank-icon" alt="${name}" onerror="this.style.display='none'">
+                    <div class="tier-tank-heading choose-tank-tank-heading ${dict.is_premium ? 'premium-tank-heading' : ''}">
+                        <span class="tier-tank-vehicle-tier">${tier}</span>
+                        <span class="tier-tank-type">${this.typeSvg(dict.type, dict.is_premium ? '#e9b949' : '#8b949e')}</span>
+                        <span class="tier-tank-name">${name}</span>
+                    </div>
                 </div>
-                <div class="choose-tank-stats">
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Battles</div>
-                        <div class="choose-tank-stat-value">${battles}</div>
+                <div class="tier-tank-card-stats choose-tank-card-stats">
+                    <div class="wr-bar"><div class="wr-fill" style="width:${winRate}%;background:${getWn8Color(Math.round(winRate * 40))}"></div><div class="wr-text">WR ${winRate.toFixed(1)}%</div></div>
+                    <div class="tier-tank-card-stat-row">
+                        <div class="tier-tank-detail-card"><div class="tier-tank-stat-title">Battles</div><div class="tier-tank-stat-value">${battles}</div></div>
+                        <div class="tier-tank-detail-card"><div class="tier-tank-stat-title">WN8</div><div class="tier-tank-stat-value" style="color:${getWn8Color(tankWn8 >= 0 ? tankWn8 : 0)}">${tankWn8 >= 0 ? tankWn8 : '-'}</div></div>
                     </div>
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Win Rate</div>
-                        <div class="choose-tank-stat-value">${winRate.toFixed(1)}%</div>
-                    </div>
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">WN8</div>
-                        <div class="choose-tank-stat-value" style="color:${getWn8Color(tankWn8 >= 0 ? tankWn8 : 0)}">${tankWn8 >= 0 ? tankWn8 : '-'}</div>
-                    </div>
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Avg DMG</div>
-                        <div class="choose-tank-stat-value">${avgDmg.toFixed(0)}</div>
-                    </div>
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Avg Frags</div>
-                        <div class="choose-tank-stat-value">${avgFrags.toFixed(2)}</div>
-                    </div>
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Tier</div>
-                        <div class="choose-tank-stat-value">${tier}</div>
-                    </div>
-                    <div class="choose-tank-stat-card">
-                        <div class="choose-tank-stat-title">Type</div>
-                        <div class="choose-tank-stat-value">${type}</div>
+                    <div class="tier-tank-card-stat-row">
+                        <div class="tier-tank-detail-card"><div class="tier-tank-stat-title">Avg DMG</div><div class="tier-tank-stat-value">${avgDmg.toFixed(0)}</div></div>
+                        <div class="tier-tank-detail-card"><div class="tier-tank-stat-title">MoE</div><div class="moe-lines moe-${moe}">${moeLines}</div></div>
                     </div>
                 </div>
             `;
@@ -641,7 +732,7 @@ const UI = {
         document.getElementById('nickInput').value = p.nickname;
         document.getElementById('dashNickname').textContent = p.nickname;
 
-        // zapisz jako ostatnio używanego gracza
+        // zapisz jako ostatnio uĹĽywanego gracza
         STORAGE.set(CONFIG.KEYS.LAST_PLAYER, accountId);
 
         this.seenTankIds = DB.getSeenTankIds(accountId);
@@ -650,7 +741,7 @@ const UI = {
         this.updateSessionView();
         this.setStatus(`Switched to player ${p.nickname}`);
 
-        // przejdź na zakładkę tanks żeby zobaczyć dane
+        // przejdĹş na zakĹ‚adkÄ™ tanks ĹĽeby zobaczyÄ‡ dane
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
         document.querySelector('[data-page="tanks"]').classList.add('active');
         document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
@@ -694,8 +785,11 @@ const UI = {
 
         document.getElementById('valWtr').textContent = data.wtr || 0;
         document.getElementById('valBattles').textContent = data.battles || data.total_battles || 0;
-        document.getElementById('valWn8').textContent = data.wn8 || data.global_wn8 || 0;
-        document.getElementById('valWn8').style.color = getWn8Color(data.wn8 || data.global_wn8 || 0);
+        const displayedWn8 = data.wn8 || data.global_wn8 || 0;
+        const wn8Color = getWn8Color(displayedWn8);
+        document.getElementById('valWn8').textContent = displayedWn8;
+        document.getElementById('valWn8').style.color = wn8Color;
+        document.getElementById('dashNickname').style.color = wn8Color;
         document.getElementById('valWinrate').textContent = data.win_rate ? data.win_rate.toFixed(2) + '%' : '-';
         document.getElementById('valMaxDmg').textContent = data.max_damage || 0;
         document.getElementById('subMaxDmg').innerHTML = data.max_damage_tank_image
@@ -707,19 +801,23 @@ const UI = {
             : data.max_frags_tank || '-';
     },
 
-    typeSvg(t) {
-        const c = '#8b949e';
+    ratingColor(rating) {
+        return ['#3d444d', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'][Math.max(0, Math.min(5, Number(rating) || 0))];
+    },
+
+    typeSvg(t, color = '#8b949e') {
+        const c = color;
         const svg = (body) =>
             `<svg viewBox="0 0 17 17" width="17" height="17" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
         const R2 = Math.SQRT2;
         const f = (n) => +n.toFixed(3);
 
-        // Romb o szerokości W (przekątna), podzielony na n równych pasów
-        // (obróconych prostokątów) równoległych do lewego górnego boku.
+        // Romb o szerokoĹ›ci W (przekÄ…tna), podzielony na n rĂłwnych pasĂłw
+        // (obrĂłconych prostokÄ…tĂłw) rĂłwnolegĹ‚ych do lewego gĂłrnego boku.
         const diamond = (n, W, gap) => {
             const s = W / R2;                       // bok rombu
-            const w = (s - (n - 1) * gap) / n;      // szerokość jednego pasa
-            // współrzędne obrócone (u: prawo-dół, v: prawo-góra) -> ekran
+            const w = (s - (n - 1) * gap) / n;      // szerokoĹ›Ä‡ jednego pasa
+            // wspĂłĹ‚rzÄ™dne obrĂłcone (u: prawo-dĂłĹ‚, v: prawo-gĂłra) -> ekran
             const P = (u, v) =>
                 f(8.5 + (u + v) / R2) + ' ' + f(8.5 + (u - v) / R2);
             let body = '';
@@ -734,7 +832,7 @@ const UI = {
 
         const GAP = 1.5;
 
-    if (t === 'lightTank')  return diamond(1, 16,        GAP);  // pełny romb
+    if (t === 'lightTank')  return diamond(1, 16,        GAP);  // peĹ‚ny romb
     if (t === 'mediumTank') return diamond(2, 16,        GAP);  // 2 pasy
     if (t === 'heavyTank')  return diamond(3, 16,        GAP);  // 3 pasy
 
@@ -854,16 +952,16 @@ const UI = {
                 <td><input type="checkbox" class="fav-checkbox" ${isFavourite ? 'checked' : ''} data-tank="${tankId}"></td>
                 <td><div class="moe-lines moe-${moe}">${moeLines}</div></td>
                 <td><img src="assets/nations/${nation.toLowerCase()}.png" class="nation-flag" alt="${nation}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span style="font-size:11px;display:none">${nation.substring(0,3).toUpperCase()}</span></td>
-                <td><div class="type-shape">${this.typeSvg(type)}</div></td>
-                <td>${tier}</td>
-                <td><div class="tank-cell"><img src="${imageUrl}" class="tank-icon" alt="${name}" onerror="this.style.display='none'"><span class="tank-name">${name}</span></div></td>
+                <td><div class="type-shape">${this.typeSvg(type, dict.is_premium ? '#e9b949' : '#8b949e')}</div></td>
+                    <td><span class="${dict.is_premium ? 'premium-tank-label' : ''}">${tier}</span></td>
+                <td><div class="tank-cell"><img src="${imageUrl}" class="tank-icon" alt="${name}" onerror="this.style.display='none'"><span class="tank-name ${dict.is_premium ? 'premium-tank-label' : ''}">${name}</span></div></td>
                 <td>${battles}</td>
                 <td><div class="wr-bar"><div class="wr-fill" style="width:${winRate}%;background:${getWn8Color(Math.round(winRate * 40))}"></div><div class="wr-text">${winRate.toFixed(1)}%</div></div></td>
                 <td><div class="wn8-badge" style="background:${tankWn8 >= 0 ? getWn8Color(tankWn8) : '#3d444d'};color:white">${tankWn8 >= 0 ? tankWn8 : '-'}</div></td>
                 <td>${avgDmg.toFixed(0)}</td>
                 <td>${avgFrags.toFixed(2)}</td>
-                <td><div class="stars" data-tank="${tankId}" data-col="fun">${'★'.repeat(funRating).replace(/★/g, '<span class="star active">★</span>')}${'☆'.repeat(5 - funRating).replace(/☆/g, '<span class="star">☆</span>')}</div></td>
-                <td><div class="stars" data-tank="${tankId}" data-col="comp">${'★'.repeat(compRating).replace(/★/g, '<span class="star active">★</span>')}${'☆'.repeat(5 - compRating).replace(/☆/g, '<span class="star">☆</span>')}</div></td>
+                <td><div class="stars" data-tank="${tankId}" data-col="fun" data-rating="${funRating}" style="--star-color:${this.ratingColor(funRating)}">${'★'.repeat(funRating).replace(/★/g, '<span class="star active">★</span>')}${'☆'.repeat(5 - funRating).replace(/☆/g, '<span class="star">☆</span>')}</div></td>
+                <td><div class="stars" data-tank="${tankId}" data-col="comp" data-rating="${compRating}" style="--star-color:${this.ratingColor(compRating)}">${'★'.repeat(compRating).replace(/★/g, '<span class="star active">★</span>')}${'☆'.repeat(5 - compRating).replace(/☆/g, '<span class="star">☆</span>')}</div></td>
             `;
             tbody.appendChild(tr);
         }
@@ -886,18 +984,6 @@ const UI = {
             });
         });
 
-        document.querySelectorAll('.stars').forEach(starDiv => {
-            starDiv.addEventListener('click', (e) => {
-                const tankId = parseInt(starDiv.dataset.tank);
-                const col = starDiv.dataset.col;
-                const rect = starDiv.getBoundingClientRect();
-                const clickX = e.clientX - rect.left;
-                const starWidth = rect.width / 5;
-                const rating = Math.min(5, Math.max(1, Math.floor(clickX / starWidth) + 1));
-                starDiv.innerHTML = '★'.repeat(rating).replace(/★/g, '<span class="star active">★</span>') + '☆'.repeat(5 - rating).replace(/☆/g, '<span class="star">☆</span>');
-                DB.updateRating(this.currentAccountId, tankId, col, rating);
-            });
-        });
     },
 
     async loadTankTable() {

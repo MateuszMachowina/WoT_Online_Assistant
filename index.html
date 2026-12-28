@@ -37,6 +37,7 @@
             <nav class="sidebar-nav" aria-label="Navigation menu">
                 <button class="nav-btn active" data-page="dashboard">📊 Dashboard</button>
                 <button class="nav-btn" data-page="tanks">🎯 Tanks</button>
+                <button class="nav-btn" data-page="tier-list">🏆 Tier List</button>
                 <button class="nav-btn" data-page="choose-tank">🎲 Choose Tank</button>
                 <button class="nav-btn" data-page="session">📈 Sessions</button>
                 <button class="nav-btn" data-page="settings">⚙️ Settings</button>
@@ -175,7 +176,27 @@
                     </div>
                 </section>
 
-<section id="page-choose-tank" class="page" aria-labelledby="choose-tank-heading">
+                <section id="page-tier-list" class="page" aria-labelledby="tier-list-heading">
+                    <div class="page-header"><h1 id="tier-list-heading">Tier List</h1></div>
+                    <div class="tierlist-toolbar"><select id="tierListSelect" class="filter-select" aria-label="Saved tier lists"></select><input id="tierListName" class="filter-input" placeholder="Tier list name" maxlength="60"><button id="tierListNew" class="tierlist-action-btn">New List</button><button id="tierListDelete" class="tierlist-action-btn">Delete List</button></div>
+                    <div class="choose-tank-filters" aria-label="Tier list tank filters">
+                        <button class="filter-toggle-btn" id="tierListFilterToggleBtn" aria-label="Toggle filters" aria-expanded="false" aria-controls="tierListFilterContent">
+                            <svg class="hamburger-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                            <svg class="close-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            <span class="filter-toggle-text">Filters</span>
+                        </button>
+                        <div class="filter-bar-content" id="tierListFilterContent">
+                            <label class="visually-hidden" for="tierTankSearch">Search tank</label><input id="tierTankSearch" class="filter-input" placeholder="Search tanks...">
+                            <div class="filter-group"><label for="tierListFav" class="filter-label">Favorites:</label><select id="tierListFav" class="filter-select"><option value="all">All</option><option value="fav">Favorites only</option></select></div>
+                            <div class="filter-group"><label for="tierListBattles" class="filter-label">Battles:</label><select id="tierListBattles" class="filter-select"><option value="all">All</option><option value="lt50">&lt; 50 battles</option><option value="ge50">50+ battles</option></select></div>
+                            <div class="filter-group"><label for="tierListTiers" class="filter-label">Tiers:</label><div class="checkable-combo" id="tierListTiers" role="combobox" aria-expanded="false"></div></div>
+                            <div class="filter-group"><label for="tierListTypes" class="filter-label">Types:</label><div class="checkable-combo" id="tierListTypes" role="combobox" aria-expanded="false"></div></div>
+                            <div class="filter-group"><label for="tierListNations" class="filter-label">Nations:</label><div class="checkable-combo" id="tierListNations" role="combobox" aria-expanded="false"></div></div>
+                        </div>
+                    </div>
+                    <div id="tierTankPicker" class="tierlist-picker"></div><div id="tierListBoard" class="tierlist-board"></div>
+                </section>
+                <section id="page-choose-tank" class="page" aria-labelledby="choose-tank-heading">
     <div class="page-header">
         <h1 id="choose-tank-heading">Choose Tank</h1>
     </div>

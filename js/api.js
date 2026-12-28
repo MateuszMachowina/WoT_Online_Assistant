@@ -64,7 +64,7 @@ const API = {
             console.log('[API] missing tank ids:', missing);
             for (let i = 0; i < missing.length; i += 100) {
                 const chunk = missing.slice(i, i + 100).join(',');
-                const detailsRes = await fetch(`${CONFIG.API_URL}/encyclopedia/vehicles/?application_id=${encodeURIComponent(apiKey)}&tank_id=${chunk}&fields=name,tier,type,nation,images`);
+                const detailsRes = await fetch(`${CONFIG.API_URL}/encyclopedia/vehicles/?application_id=${encodeURIComponent(apiKey)}&tank_id=${chunk}&fields=name,tier,type,nation,is_premium,images.big_icon,images.contour_icon`);
                 if (!detailsRes.ok) throw new Error(`Encyclopedia error (${detailsRes.status})`);
                 const details = await detailsRes.json();
                 if (details.data) DB.insertTanksDict(details.data);

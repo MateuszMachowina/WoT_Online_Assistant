@@ -100,12 +100,26 @@ const DB = {
             d.tier || null,
             d.type || null,
             d.nation || null,
-            (d.images && d.images.contour_icon) || ''
+            (d.images && d.images.contour_icon) || '',
+            (d.images && d.images.big_icon) || '',
+            (d.images && d.images.contour_icon) || '',
+            d.is_premium
         ]);
-        records.forEach(([tid, name, tier, type, nation, imageUrl]) => {
-            if (tid && !dict[tid]) {
-                dict[tid] = { tank_id: tid, name, tier, type, nation, image_url: imageUrl };
-            }
+        records.forEach(([tid, name, tier, type, nation, imageUrl, imageBigUrl, imageContourUrl, isPremium]) => {
+            if (!tid) return;
+            const existing = dict[tid] || { tank_id: tid };
+            dict[tid] = {
+                ...existing,
+                name: name || existing.name || `Tank ${tid}`,
+                tier: tier || existing.tier || null,
+                type: type || existing.type || null,
+                nation: nation || existing.nation || null,
+                image_url: imageUrl || existing.image_url || '',
+                image_big_url: imageBigUrl || existing.image_big_url || '',
+                image_contour_url: imageContourUrl || existing.image_contour_url || '',
+                is_premium: typeof isPremium === 'boolean' ? isPremium : existing.is_premium,
+                premium_known: typeof isPremium === 'boolean' || existing.premium_known === true
+            };
         });
         STORAGE.set(CONFIG.KEYS.TANKS_DICT, dict);
     },
@@ -117,7 +131,7 @@ const DB = {
     },
     getMissingTankIds(tankIds) {
         const dict = this.getTanksDict();
-        return tankIds.filter(tid => !dict[tid]);
+        return [...new Set(tankIds)].filter(tid => !dict[tid] || !dict[tid].name || !dict[tid].image_big_url || !dict[tid].image_contour_url || !dict[tid].premium_known);
     },
 
     getPlayerTanks(accountId) {

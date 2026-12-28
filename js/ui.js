@@ -20,14 +20,18 @@
         favOnly: true,
         minBattles: 0
     },
-    tierListFilters: { search: '', tiers: [], types: [], nations: [], favOnly: true, minBattles: 0, maxBattles: 49 },
+    tierListFilters: { search: '', tiers: [], types: [], nations: [], favOnly: false, minBattles: 0, maxBattles: 0 },
 
     init() {
         this.bindEvents();
         this.initFilterCombos();
         this.loadFilters();
         this.loadStoredApiKey();
-        this.restoreLastPlayer();
+        this.restoreLastPlayer().then(() => {
+            const lastPage = STORAGE.get('wot_web_last_page', 'dashboard');
+            const page = document.querySelector(`.nav-btn[data-page="${lastPage}"]`) ? lastPage : 'dashboard';
+            this.switchPage(page);
+        });
     },
 
     defaultFilters() {
@@ -404,10 +408,15 @@
     },
 
     async switchPage(page) {
+        const navButton = document.querySelector(`.nav-btn[data-page="${page}"]`);
+        const pageElement = document.getElementById(`page-${page}`);
+        if (!navButton || !pageElement) return;
+
+        STORAGE.set('wot_web_last_page', page);
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-        document.querySelector(`[data-page="${page}"]`).classList.add('active');
+        navButton.classList.add('active');
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-        document.getElementById(`page-${page}`).classList.add('active');
+        pageElement.classList.add('active');
 
         if (page === 'dashboard' && this.currentAccountId) this.updateDashboard();
         if (page === 'session' && this.currentAccountId) this.updateSessionView();
@@ -422,7 +431,7 @@
     },
 
     tierLists: [], activeTierListId: null, tierNames: ['S','A','B','C','D','E','F'],
-    defaultTierListFilters() { return {search:'',tiers:[],types:[],nations:[],favOnly:true,minBattles:0,maxBattles:49}; },
+    defaultTierListFilters() { return {search:'',tiers:[],types:[],nations:[],favOnly:false,minBattles:0,maxBattles:0}; },
     initTierListFilters() { const legacy=STORAGE.get('wot_web_tier_list_filters',null); this.tierLists.forEach(list=>{list.filters=Object.assign(this.defaultTierListFilters(),list.filters||(list.id===this.activeTierListId&&legacy?legacy:{}));}); STORAGE.remove('wot_web_tier_list_filters'); this.buildCheckableCombo('tierListTiers',['All Tiers','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']); this.buildCheckableCombo('tierListTypes',['All Types','Light Tank','Medium Tank','Heavy Tank','Tank Destroyer','Artillery']); this.buildCheckableCombo('tierListNations',['All Nations',...CONFIG.NATION_LIST]); this.loadActiveTierListFilters(); },
     loadActiveTierListFilters() { const list=this.activeTierList(); this.tierListFilters=Object.assign(this.defaultTierListFilters(),list?.filters||{}); if(list)list.filters=this.tierListFilters; this.setComboSelection('tierListTiers',this.tierListFilters.tiers); this.setComboSelection('tierListTypes',this.tierListFilters.types); this.setComboSelection('tierListNations',this.tierListFilters.nations); document.getElementById('tierTankSearch').value=this.tierListFilters.search; document.getElementById('tierListFav').value=this.tierListFilters.favOnly?'fav':'all'; document.getElementById('tierListBattles').value=this.battlesSelectValue(this.tierListFilters); },
     saveTierListFilters() { const list=this.activeTierList(); if(!list)return; list.filters=Object.assign({},this.tierListFilters); this.persistTierLists(); },
@@ -742,10 +751,7 @@
         this.setStatus(`Switched to player ${p.nickname}`);
 
         // przejdĹş na zakĹ‚adkÄ™ tanks ĹĽeby zobaczyÄ‡ dane
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-        document.querySelector('[data-page="tanks"]').classList.add('active');
-        document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
-        document.getElementById('page-tanks').classList.add('active');
+        this.switchPage('tanks');
 
         this.renderProfilesList();
     },

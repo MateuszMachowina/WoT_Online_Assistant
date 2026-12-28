@@ -20,7 +20,7 @@
         favOnly: true,
         minBattles: 0
     },
-    tierListFilters: { search: '', tiers: [], types: [], nations: [], favOnly: false, minBattles: 0, maxBattles: 0 },
+    tierListFilters: { search: '', tiers: [], types: [], nations: [], favOnly: false, minBattles: 0, maxBattles: 0, premium: 'all' },
 
     init() {
         this.bindEvents();
@@ -201,6 +201,11 @@
             const value = e.target.value;
             this.tierListFilters.minBattles = value === 'ge50' ? 50 : 0;
             this.tierListFilters.maxBattles = value === 'lt50' ? 49 : 0;
+            this.saveTierListFilters();
+            this.renderTierList();
+        });
+        document.getElementById('tierListPremium').addEventListener('change', e => {
+            this.tierListFilters.premium = e.target.value;
             this.saveTierListFilters();
             this.renderTierList();
         });
@@ -431,9 +436,9 @@
     },
 
     tierLists: [], activeTierListId: null, tierNames: ['S','A','B','C','D','E','F'],
-    defaultTierListFilters() { return {search:'',tiers:[],types:[],nations:[],favOnly:false,minBattles:0,maxBattles:0}; },
+    defaultTierListFilters() { return {search:'',tiers:[],types:[],nations:[],favOnly:false,minBattles:0,maxBattles:0,premium:'all'}; },
     initTierListFilters() { const legacy=STORAGE.get('wot_web_tier_list_filters',null); this.tierLists.forEach(list=>{list.filters=Object.assign(this.defaultTierListFilters(),list.filters||(list.id===this.activeTierListId&&legacy?legacy:{}));}); STORAGE.remove('wot_web_tier_list_filters'); this.buildCheckableCombo('tierListTiers',['All Tiers','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']); this.buildCheckableCombo('tierListTypes',['All Types','Light Tank','Medium Tank','Heavy Tank','Tank Destroyer','Artillery']); this.buildCheckableCombo('tierListNations',['All Nations',...CONFIG.NATION_LIST]); this.loadActiveTierListFilters(); },
-    loadActiveTierListFilters() { const list=this.activeTierList(); this.tierListFilters=Object.assign(this.defaultTierListFilters(),list?.filters||{}); if(list)list.filters=this.tierListFilters; this.setComboSelection('tierListTiers',this.tierListFilters.tiers); this.setComboSelection('tierListTypes',this.tierListFilters.types); this.setComboSelection('tierListNations',this.tierListFilters.nations); document.getElementById('tierTankSearch').value=this.tierListFilters.search; document.getElementById('tierListFav').value=this.tierListFilters.favOnly?'fav':'all'; document.getElementById('tierListBattles').value=this.battlesSelectValue(this.tierListFilters); },
+    loadActiveTierListFilters() { const list=this.activeTierList(); this.tierListFilters=Object.assign(this.defaultTierListFilters(),list?.filters||{}); if(list)list.filters=this.tierListFilters; this.setComboSelection('tierListTiers',this.tierListFilters.tiers); this.setComboSelection('tierListTypes',this.tierListFilters.types); this.setComboSelection('tierListNations',this.tierListFilters.nations); document.getElementById('tierTankSearch').value=this.tierListFilters.search; document.getElementById('tierListFav').value=this.tierListFilters.favOnly?'fav':'all'; document.getElementById('tierListBattles').value=this.battlesSelectValue(this.tierListFilters); document.getElementById('tierListPremium').value=['all','yes','no'].includes(this.tierListFilters.premium)?this.tierListFilters.premium:'all'; },
     saveTierListFilters() { const list=this.activeTierList(); if(!list)return; list.filters=Object.assign({},this.tierListFilters); this.persistTierLists(); },
     onTierListComboChange(id,key) { const input=document.getElementById(id).querySelector('input[type="text"]'); const value=input?.dataset.checked; this.tierListFilters[key]=value==='all'||value==='none'?[]:Array.from(document.getElementById(id).querySelectorAll('input[type="checkbox"]:checked')).map(cb=>cb.value); this.saveTierListFilters(); this.renderTierList(); },
     async initTierLists() { const saved=STORAGE.get('wot_web_tier_lists',null); this.tierLists=Array.isArray(saved)?saved:[]; this.activeTierListId=STORAGE.get('wot_web_active_tier_list_id',this.activeTierListId); if(saved===null){this.tierLists=[{id:String(Date.now()),name:'My Tier List',tiers:Object.fromEntries(this.tierNames.map(t=>[t,[]]))}];this.activeTierListId=this.tierLists[0].id;} else if(!this.tierLists.some(x=>x.id===this.activeTierListId))this.activeTierListId=this.tierLists[0]?.id||null; this.tierLists.forEach(l=>{if(l.name==='Moja tier lista')l.name='My Tier List';l.tiers||={};this.tierNames.forEach(t=>l.tiers[t]||=[])}); this.persistTierLists();STORAGE.set('wot_web_active_tier_list_id',this.activeTierListId); this.initTierListFilters();this.persistTierLists(); await this.refreshTierTankDetails(); this.populateTierFilters();this.renderTierList(); },
@@ -463,6 +468,8 @@
             if(f.tiers.length&&!f.tiers.includes(tier)) return false;
             if(f.types.length&&!typeCodes.includes(tank.type)) return false;
             if(f.nations.length&&!nationCodes.includes((tank.nation||'').toLowerCase())) return false;
+            if(f.premium==='yes'&&tank.is_premium!==true) return false;
+            if(f.premium==='no'&&tank.is_premium!==false) return false;
             if(f.favOnly&&!row[9]) return false;
             if(f.minBattles>0&&row[1]<f.minBattles) return false;
             if(f.maxBattles>0&&row[1]>f.maxBattles) return false;

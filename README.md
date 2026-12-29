@@ -14,7 +14,7 @@ Web application for World of Tanks statistics running in your browser.
 - Track Marks of Excellence (MoE)
 - Pick a random tank to play.
 - Create, name, and switch between multiple tier lists
-- Drag tanks into S–F tiers, with per-list filters and saved layouts
+- Drag tanks into S–E tiers, with per-list filters and saved layouts
 - View tank win rate, battles, and MoE in tier list cards
 - Store player data and tier lists in your browser
 
@@ -32,10 +32,14 @@ Web application for World of Tanks statistics running in your browser.
 
 ## Screenshots
 
+- **Your performance, at a glance.** Track WTR, WN8, win rate, personal records, and standout tanks from one dashboard.
 ![WoT Stats Assistant Screenshot](screenshots/screenshot1.png)
 
+- **Make your garage your own.** Filter tanks, track Marks of Excellence, mark favourites, and rate every vehicle for fun and competitive play.
 ![WoT Stats Assistant Screenshot](screenshots/screenshot2.png)
 
+- **Build a tier list that reflects your experience.** Drag tanks into S–E and save custom lists with their own filters.
 ![WoT Stats Assistant Screenshot](screenshots/screenshot3.png)
 
+- **Can't decide what to play?** Let the tank picker choose a random favourite for your next battle.
 ![WoT Stats Assistant Screenshot](screenshots/screenshot4.png)

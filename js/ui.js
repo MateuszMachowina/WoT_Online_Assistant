@@ -479,7 +479,7 @@
         picker.innerHTML=matches.length?matches.map(row=>this.tierTankCard('',row,dict)).join(''):'<div class="tierlist-empty">'+(rows.length?'No tanks match the filters.':'Sync an account to load tanks.')+'</div>';
         document.getElementById('tierListBoard').innerHTML=this.tierNames.map(tier=>'<section class="tier-row tier-row-'+tier.toLowerCase()+'" data-drop-tier="'+tier+'"><h2>'+tier+'</h2><div class="tier-row-cards">'+(list.tiers[tier]||[]).map(id=>{const row=rows.find(item=>Number(item[0])===Number(id));return row?this.tierTankCard(tier,row,dict):''}).join('')+'</div></section>').join('');
         picker.dataset.dropTier='';
-        const zones=[picker,...document.querySelectorAll('.tier-row')];
+        const zones=[picker,...document.querySelectorAll('.tierlist-drop-target, .tier-row')];
         document.querySelectorAll('.tier-tank-card[draggable="true"]').forEach(card=>{
             card.addEventListener('dragstart',event=>{event.dataTransfer.setData('text/plain',card.dataset.tank);event.dataTransfer.effectAllowed='move';card.classList.add('dragging')});
             card.addEventListener('dragend',()=>card.classList.remove('dragging'));
@@ -487,7 +487,23 @@
         zones.forEach(zone=>{
             zone.addEventListener('dragover',event=>{event.preventDefault();zone.classList.add('drag-over')});
             zone.addEventListener('dragleave',event=>{if(!zone.contains(event.relatedTarget))zone.classList.remove('drag-over')});
-            zone.addEventListener('drop',event=>{event.preventDefault();zone.classList.remove('drag-over');const id=Number(event.dataTransfer.getData('text/plain'));if(!id)return;this.tierNames.forEach(tier=>list.tiers[tier]=list.tiers[tier].filter(item=>Number(item)!==id));const target=zone.dataset.dropTier;if(target)list.tiers[target].push(id);this.persistTierLists();this.renderTierList()});
+            zone.addEventListener('drop',event=>{
+                event.preventDefault();
+                zone.classList.remove('drag-over');
+                const id=Number(event.dataTransfer.getData('text/plain'));
+                if(!id)return;
+                this.tierNames.forEach(tier=>list.tiers[tier]=list.tiers[tier].filter(item=>Number(item)!==id));
+                const target=zone.dataset.dropTier;
+                if(target)list.tiers[target].push(id);
+                this.persistTierLists();
+
+                if(zone.classList.contains('tierlist-drop-target')&&target){
+                    const card=document.querySelector('.tier-tank-card.dragging');
+                    const targetCards=document.querySelector(`.tier-row[data-drop-tier="${target}"] .tier-row-cards`);
+                    if(card&&targetCards){targetCards.appendChild(card);card.classList.remove('dragging');return;}
+                }
+                this.renderTierList();
+            });
         });
     },
     async restoreLastPlayer() {

@@ -49,14 +49,19 @@ const DB = {
     },
     upsertPlayer(accountId, nickname, stats = {}) {
         const players = this.getPlayers();
+        const existing = players[accountId] || {};
         players[accountId] = {
+            ...existing,
             account_id: accountId,
             nickname,
-            wtr: stats.wtr || 0,
-            max_damage: stats.max_damage || 0,
-            max_damage_tank_id: stats.max_damage_tank_id || 0,
-            max_frags: stats.max_frags || 0,
-            max_frags_tank_id: stats.max_frags_tank_id || 0,
+            wtr: stats.wtr ?? existing.wtr ?? 0,
+            max_damage: stats.max_damage ?? existing.max_damage ?? 0,
+            max_damage_tank_id: stats.max_damage_tank_id ?? existing.max_damage_tank_id ?? 0,
+            max_frags: stats.max_frags ?? existing.max_frags ?? 0,
+            max_frags_tank_id: stats.max_frags_tank_id ?? existing.max_frags_tank_id ?? 0,
+            max_xp: stats.max_xp ?? existing.max_xp ?? 0,
+            max_xp_tank_id: stats.max_xp_tank_id ?? existing.max_xp_tank_id ?? 0,
+            dashboard_stats: stats.dashboard_stats ?? existing.dashboard_stats ?? null,
         };
         STORAGE.set(CONFIG.KEYS.PLAYERS, players);
         STORAGE.set(CONFIG.KEYS.LAST_PLAYER, accountId);
@@ -67,7 +72,7 @@ const DB = {
         const players = this.getPlayers();
         const p = players[accountId];
         if (!p) return null;
-        return [p.account_id, p.nickname, p.wtr, p.max_damage, p.max_damage_tank_id, p.max_frags, p.max_frags_tank_id];
+        return [p.account_id, p.nickname, p.wtr, p.max_damage, p.max_damage_tank_id, p.max_frags, p.max_frags_tank_id, p.max_xp, p.max_xp_tank_id, p.dashboard_stats];
     },
     deletePlayer(accountId) {
         const players = this.getPlayers();
@@ -86,6 +91,9 @@ const DB = {
         const seen = STORAGE.get(CONFIG.KEYS.SEEN_TANKS, {});
         delete seen[accountId];
         STORAGE.set(CONFIG.KEYS.SEEN_TANKS, seen);
+
+        STORAGE.remove(`wot_web_tier_lists_${accountId}`);
+        STORAGE.remove(`wot_web_active_tier_list_id_${accountId}`);
     },
 
     getTanksDict() {

@@ -12,7 +12,7 @@ Web application for World of Tanks statistics running in your browser.
 - Filter tanks by tier, type, nation, favorites, and battles
 - Rate tanks for Fun and Competitiveness (1–5 stars)
 - Track Marks of Excellence (MoE)
-- Pick a random tank from your favorites
+- Pick a random tank to play.
 - Create, name, and switch between multiple tier lists
 - Drag tanks into S–F tiers, with per-list filters and saved layouts
 - View tank win rate, battles, and MoE in tier list cards
@@ -37,3 +37,5 @@ Web application for World of Tanks statistics running in your browser.
 ![WoT Stats Assistant Screenshot](screenshots/screenshot2.png)
 
 ![WoT Stats Assistant Screenshot](screenshots/screenshot3.png)
+
+![WoT Stats Assistant Screenshot](screenshots/screenshot4.png)

@@ -58,6 +58,7 @@ const API = {
         const tankIds = tanks.map(t => t.tank_id).filter(Boolean);
         if (stats.max_damage_tank_id) tankIds.push(stats.max_damage_tank_id);
         if (stats.max_frags_tank_id) tankIds.push(stats.max_frags_tank_id);
+        if (stats.max_xp_tank_id) tankIds.push(stats.max_xp_tank_id);
 
         const missing = DB.getMissingTankIds(tankIds);
         if (missing.length > 0) {
@@ -105,10 +106,27 @@ const API = {
         const maxFrags = stats.max_frags || 0;
         const maxFragsTankId = stats.max_frags_tank_id || 0;
         const maxFragsTank = maxFragsTankId ? (DB.getTankInfo(maxFragsTankId)?.[0] || '-') : '-';
+        const maxXp = stats.max_xp || 0;
+        const maxXpTankId = stats.max_xp_tank_id || 0;
 
         DB.upsertPlayer(accountId, nickname, {
             wtr, max_damage: maxDmg, max_damage_tank_id: maxDmgTankId,
-            max_frags: maxFrags, max_frags_tank_id: maxFragsTankId
+            max_frags: maxFrags, max_frags_tank_id: maxFragsTankId,
+            max_xp: maxXp, max_xp_tank_id: maxXpTankId,
+            dashboard_stats: {
+                battles: stats.battles || 0,
+                wins: stats.wins || 0,
+                damage_dealt: stats.damage_dealt || 0,
+                xp: stats.xp || 0,
+                hits: stats.hits || 0,
+                shots: stats.shots || 0,
+                hits_percents: stats.hits_percents || 0,
+                frags: stats.frags || 0,
+                survived_battles: stats.survived_battles || 0,
+                radio_assisted_damage: stats.radio_assisted_damage || 0,
+                track_assisted_damage: stats.track_assisted_damage || 0,
+                stun_assisted_damage: stats.stun_assisted_damage || 0
+            }
         });
 
         const snapshotData = JSON.stringify(tanks.map(t => ({
@@ -133,8 +151,14 @@ const API = {
             win_rate: winRate,
             max_damage: maxDmg,
             max_damage_tank: maxDmgTank,
+            max_damage_tank_image: maxDmgTankId ? (DB.getTanksDict()[maxDmgTankId]?.image_big_url || DB.getTankInfo(maxDmgTankId)?.[1] || '') : '',
             max_frags: maxFrags,
-            max_frags_tank: maxFragsTank
+            max_frags_tank: maxFragsTank,
+            max_frags_tank_image: maxFragsTankId ? (DB.getTanksDict()[maxFragsTankId]?.image_big_url || DB.getTankInfo(maxFragsTankId)?.[1] || '') : '',
+            max_xp: maxXp,
+            max_xp_tank: maxXpTankId ? (DB.getTankInfo(maxXpTankId)?.[0] || '-') : '-',
+            max_xp_tank_image: maxXpTankId ? (DB.getTanksDict()[maxXpTankId]?.image_big_url || DB.getTankInfo(maxXpTankId)?.[1] || '') : '',
+            dashboard_stats: stats
         };
     }
 };

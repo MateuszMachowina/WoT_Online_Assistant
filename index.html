@@ -60,38 +60,55 @@
                             <span id="statusLabel" class="status-label" role="status" aria-live="polite">Status: Ready</span>
                         </div>
                     </header>
-                    <div class="page-header">
-                        <h1 id="dashboard-heading">Player profile</h1>
-                        <span id="dashNickname" class="nickname-badge">-</span>
-                    </div>
-                    <div class="stats-grid" aria-label="Player statistics">
-                        <div class="stat-card" id="cardWtr">
-                            <div class="stat-title">WTR Rating</div>
-                            <div class="stat-value" id="valWtr" aria-label="WTR rating">-</div>
+                    <div class="dashboard-hero">
+                        <div class="dashboard-identity">
+                            <div class="dashboard-eyebrow">COMMANDER PROFILE</div>
+                            <h2 id="dashNickname">-</h2>
+                            <p>Lifetime performance across your battles</p>
                         </div>
-                        <div class="stat-card" id="cardBattles">
-                            <div class="stat-title">Battles</div>
-                            <div class="stat-value" id="valBattles" aria-label="Number of battles">-</div>
-                        </div>
-                        <div class="stat-card" id="cardWn8">
-                            <div class="stat-title">Global WN8</div>
-                            <div class="stat-value" id="valWn8" aria-label="Global WN8">-</div>
-                        </div>
-                        <div class="stat-card" id="cardWinrate">
-                            <div class="stat-title">Win Rate</div>
-                            <div class="stat-value" id="valWinrate" aria-label="Win percentage">-</div>
-                        </div>
-                        <div class="stat-card" id="cardMaxDmg">
-                            <div class="stat-title">Max Damage</div>
-                            <div class="stat-value" id="valMaxDmg" aria-label="Max damage">-</div>
-                            <div class="stat-sub" id="subMaxDmg"></div>
-                        </div>
-                        <div class="stat-card" id="cardMaxFrags">
-                            <div class="stat-title">Max Frags</div>
-                            <div class="stat-value" id="valMaxFrags" aria-label="Max frags">-</div>
-                            <div class="stat-sub" id="subMaxFrags"></div>
+                        <div class="dashboard-rating-row">
+                            <div class="dashboard-rating-card dashboard-wtr-card">
+                                <span class="dashboard-rating-label">WTR RATING</span>
+                                <strong id="valWtr">-</strong>
+                                <span class="dashboard-rating-note">Wargaming rating</span>
+                            </div>
+                            <div class="dashboard-rating-card dashboard-wn8-card">
+                                <span class="dashboard-rating-label">GLOBAL WN8</span>
+                                <strong id="valWn8">-</strong>
+                                <span class="dashboard-rating-note" id="wn8Class">-</span>
+                            </div>
                         </div>
                     </div>
+                    <section class="dashboard-section" aria-labelledby="dashboard-performance-heading">
+                        <div class="dashboard-section-heading"><div><span class="dashboard-eyebrow">AT A GLANCE</span><h2 id="dashboard-performance-heading">Battle profile</h2></div><div class="dashboard-battle-total"><strong id="valBattles">-</strong><span>total battles</span></div></div>
+                        <div class="dashboard-performance-grid">
+                            <article class="dashboard-metric-card dashboard-winrate-card"><span class="dashboard-metric-label">Win rate</span><strong id="valWinrate">-</strong><div class="dashboard-meter"><span id="winRateMeter"></span></div><small>Share of battles won</small></article>
+                            <article class="dashboard-metric-card"><span class="dashboard-metric-label">Avg. damage</span><strong id="valAvgDamage">-</strong><small>Damage per battle</small></article>
+                            <article class="dashboard-metric-card"><span class="dashboard-metric-label">Survival</span><strong id="valSurvival">-</strong><small>Battles survived</small></article>
+                            <article class="dashboard-metric-card"><span class="dashboard-metric-label">Avg. XP</span><strong id="valAvgXp">-</strong><small>XP per battle</small></article>
+                            <article class="dashboard-metric-card"><span class="dashboard-metric-label">Accuracy</span><strong id="valAccuracy">-</strong><small>Shots that hit</small></article>
+                            <article class="dashboard-metric-card"><span class="dashboard-metric-label">Frags / battle</span><strong id="valFragsPerBattle">-</strong><small>Average vehicles destroyed</small></article>
+                        </div>
+                    </section>
+                    <div class="dashboard-lower-grid">
+                        <section class="dashboard-panel dashboard-records-panel" aria-labelledby="dashboard-records-heading">
+                            <div class="dashboard-panel-heading"><div><span class="dashboard-eyebrow">PERSONAL BESTS</span><h2 id="dashboard-records-heading">Records</h2></div><span class="dashboard-panel-mark">★</span></div>
+                            <div class="dashboard-records-grid">
+                                <article class="dashboard-record-card"><div class="dashboard-record-stat"><span class="dashboard-record-label">Damage</span><strong id="valMaxDmg">-</strong></div><div class="dashboard-record-vehicle" id="subMaxDmg">-</div></article>
+                                <article class="dashboard-record-card"><div class="dashboard-record-stat"><span class="dashboard-record-label">Frags</span><strong id="valMaxFrags">-</strong></div><div class="dashboard-record-vehicle" id="subMaxFrags">-</div></article>
+                                <article class="dashboard-record-card"><div class="dashboard-record-stat"><span class="dashboard-record-label">XP</span><strong id="valMaxXp">-</strong></div><div class="dashboard-record-vehicle" id="subMaxXp">-</div></article>
+                            </div>
+                        </section>
+                        <section class="dashboard-panel dashboard-session-panel" aria-labelledby="dashboard-session-heading">
+                            <div class="dashboard-panel-heading"><div><span class="dashboard-eyebrow">YOUR LATEST CHECK-IN</span><h2 id="dashboard-session-heading">Since last sync</h2></div><span class="dashboard-panel-mark">↗</span></div>
+                            <div id="dashboardSessionContent" class="dashboard-session-content"><span class="dashboard-session-empty">Sync again after playing to see how your stats changed.</span></div>
+                        </section>
+                    </div>
+                    <section class="dashboard-panel dashboard-tanks-panel" aria-labelledby="dashboard-tanks-heading">
+                        <div class="dashboard-panel-heading"><div><span class="dashboard-eyebrow">GARAGE SPOTLIGHT</span><h2 id="dashboard-tanks-heading">Your standout tanks</h2></div></div>
+                        <div id="dashboardTankHighlights" class="dashboard-tank-highlights"><div class="dashboard-session-empty">Sync your account to discover your standout tanks.</div></div>
+                        <div class="dashboard-tank-disclaimer">Highlights require at least 50 battles per tank.</div>
+                    </section>
                 </section>
 
                 <section id="page-tanks" class="page" aria-labelledby="tanks-heading">
@@ -189,6 +206,7 @@
                             <label class="visually-hidden" for="tierTankSearch">Search tank</label><input id="tierTankSearch" class="filter-input" placeholder="Search tanks...">
                             <div class="filter-group"><label for="tierListFav" class="filter-label">Favorites:</label><select id="tierListFav" class="filter-select"><option value="all">All</option><option value="fav">Favorites only</option></select></div>
                             <div class="filter-group"><label for="tierListBattles" class="filter-label">Battles:</label><select id="tierListBattles" class="filter-select"><option value="all">All</option><option value="lt50">&lt; 50 battles</option><option value="ge50">50+ battles</option></select></div>
+                            <button id="tierListBattlesSort" class="tierlist-sort-toggle" type="button" aria-label="Sort battles from most to least" title="Sort by battles: most to least"><span aria-hidden="true">↓</span><span>Battles</span></button>
                             <div class="filter-group"><label for="tierListPremium" class="filter-label">Special:</label><select id="tierListPremium" class="filter-select"><option value="all">All</option><option value="yes">Yes</option><option value="no">No</option></select></div>
                             <div class="filter-group"><label for="tierListTiers" class="filter-label">Tiers:</label><div class="checkable-combo" id="tierListTiers" role="combobox" aria-expanded="false"></div></div>
                             <div class="filter-group"><label for="tierListTypes" class="filter-label">Types:</label><div class="checkable-combo" id="tierListTypes" role="combobox" aria-expanded="false"></div></div>
@@ -285,7 +303,7 @@
                         </div>
                         <div class="setting-section">
                             <h2>About</h2>
-                            <p>WoT Assistant Web v2.0</p>
+                            <p>WoT Assistant Web v.2.2</p>
                             <p>Web application for World of Tanks statistics running in your browser.</p>
                         </div>
                     </div>

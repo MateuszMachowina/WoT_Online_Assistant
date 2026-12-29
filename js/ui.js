@@ -163,13 +163,13 @@
         const tierListOptionsToggle = document.getElementById('tierListOptionsToggle');
         tierListName.addEventListener('focus', () => this.showTierListOptions());
         tierListName.addEventListener('input', e => this.showTierListOptions(e.target.value));
-        tierListName.addEventListener('change', e => { this.chooseOrRenameTierList(e.target.value); this.hideTierListOptions(); });
+        tierListName.addEventListener('change', e => { this.updateTierListName(e.target.value); this.hideTierListOptions(); });
         tierListName.addEventListener('keydown', e => {
             if (e.key === 'Escape') { this.hideTierListOptions(); return; }
-            if (e.key === 'ArrowDown' && tierListOptions.hidden) { e.preventDefault(); this.showTierListOptions(); return; }
+            if (e.key === 'ArrowDown') { e.preventDefault(); if (tierListOptions.hidden) this.showTierListOptions(tierListName.value); tierListOptions.querySelector('[data-tier-list-id]')?.focus(); return; }
             if (e.key === 'Enter' && !tierListOptions.hidden) {
-                const exact = this.tierLists.find(list => (list.name || 'Untitled List') === tierListName.value.trim());
-                if (exact) { e.preventDefault(); this.selectTierList(exact.id); this.hideTierListOptions(); }
+                const firstOption = tierListOptions.querySelector('[data-tier-list-id]');
+                if (firstOption) { e.preventDefault(); this.selectTierList(firstOption.dataset.tierListId); this.hideTierListOptions(); }
             }
         });
         tierListOptionsToggle.addEventListener('mousedown', e => e.preventDefault());
@@ -183,6 +183,23 @@
         });
         document.addEventListener('click', e => {
             if (!e.target.closest('.tierlist-name-picker')) this.hideTierListOptions();
+        });
+        window.addEventListener('storage', e => {
+            if (e.key === this.tierListStorageKey() && e.key === this.tierListStorageKeyLoaded) {
+                this.blockTierListStorage('Tier list data changed in another tab. Reload this page before continuing.');
+            }
+        });
+        document.addEventListener('dragover', e => {
+            if (!this.activeTierDrag) return;
+            if (e.target.closest?.('#tierListBoard, .tierlist-drop-target, #tierTankPicker')) return;
+            e.preventDefault();
+        });
+        document.addEventListener('drop', e => {
+            const drag = this.activeTierDrag;
+            if (!drag) return;
+            this.activeTierDrag = null;
+            if (e.target.closest?.('#tierListBoard, .tierlist-drop-target, #tierTankPicker')) return;
+            this.removeTierTankFromList(drag);
         });
         document.getElementById('tierListBattlesSort').addEventListener('click', () => this.toggleTierListSort());
         document.getElementById('tankTableBody').addEventListener('click', e => {
@@ -484,75 +501,101 @@
         }
         if (page === 'settings') this.renderProfilesList();
         if (page === 'choose-tank') { await this.refreshTierTankDetails(); this.initChooseTank(); }
-        if (page === 'tier-list') this.initTierLists();
+        if (page === 'tier-list') await this.initTierLists();
     },
 
-    tierLists: [], activeTierListId: null, tierNames: ['S','A','B','C','D','E'],
+    tierLists: [], activeTierListId: null, tierNames: ['S','A','B','C','D','E'], tierListStorageKeyLoaded: null, tierListStorageRaw: null, tierListStorageBlocked: false, activeTierDrag: null,
     defaultTierListFilters() { return {search:'',tiers:[],types:[],nations:[],favOnly:false,minBattles:0,maxBattles:0,premium:'all'}; },
     initTierListFilters() { const legacy=STORAGE.get('wot_web_tier_list_filters',null); this.tierLists.forEach(list=>{list.filters=Object.assign(this.defaultTierListFilters(),list.filters||(list.id===this.activeTierListId&&legacy?legacy:{}));}); STORAGE.remove('wot_web_tier_list_filters'); this.buildCheckableCombo('tierListTiers',['All Tiers','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']); this.buildCheckableCombo('tierListTypes',['All Types','Light Tank','Medium Tank','Heavy Tank','Tank Destroyer','Artillery']); this.buildCheckableCombo('tierListNations',['All Nations',...CONFIG.NATION_LIST]); this.loadActiveTierListFilters(); },
     loadActiveTierListFilters() { const list=this.activeTierList(); this.tierListFilters=Object.assign(this.defaultTierListFilters(),list?.filters||{}); if(list)list.filters=this.tierListFilters; this.setComboSelection('tierListTiers',this.tierListFilters.tiers); this.setComboSelection('tierListTypes',this.tierListFilters.types); this.setComboSelection('tierListNations',this.tierListFilters.nations); document.getElementById('tierTankSearch').value=this.tierListFilters.search; document.getElementById('tierListFav').value=this.tierListFilters.favOnly?'fav':'all'; document.getElementById('tierListBattles').value=this.battlesSelectValue(this.tierListFilters); document.getElementById('tierListPremium').value=['all','yes','no'].includes(this.tierListFilters.premium)?this.tierListFilters.premium:'all'; },
     saveTierListFilters() { const list=this.activeTierList(); if(!list)return; list.filters=Object.assign({},this.tierListFilters); this.persistTierLists(); },
     onTierListComboChange(id,key) { const input=document.getElementById(id).querySelector('input[type="text"]'); const value=input?.dataset.checked; this.tierListFilters[key]=value==='all'||value==='none'?[]:Array.from(document.getElementById(id).querySelectorAll('input[type="checkbox"]:checked')).map(cb=>cb.value); this.saveTierListFilters(); this.renderTierList(); },
     async initTierLists() {
+        const accountId = this.currentAccountId;
         const listsKey = this.tierListsStorageKey();
         const activeKey = this.activeTierListStorageKey();
-        let saved = STORAGE.get(listsKey, null);
-        let savedActiveId = STORAGE.get(activeKey, null);
-        const legacySaved = STORAGE.get('wot_web_tier_lists', null);
-
-        if (saved === null && legacySaved !== null) {
-            saved = legacySaved;
-            savedActiveId = STORAGE.get('wot_web_active_tier_list_id', null);
-            if (this.currentAccountId) {
-                STORAGE.set(listsKey, saved);
-                if (savedActiveId !== null) STORAGE.set(activeKey, savedActiveId);
-                STORAGE.remove('wot_web_tier_lists');
-                STORAGE.remove('wot_web_active_tier_list_id');
+        const savedResult = STORAGE.read(listsKey);
+        const activeResult = STORAGE.read(activeKey);
+        let saved = savedResult.value;
+        let savedActiveId = activeResult.ok ? activeResult.value : null;
+        let migratedLegacy = false;
+        if (!savedResult.ok || (savedResult.exists && !Array.isArray(saved))) {
+            this.blockTierListStorage('Saved tier list data could not be read. The original data was left untouched.');
+            return;
+        }
+        if (!savedResult.exists) {
+            const legacyResult = STORAGE.read('wot_web_tier_lists');
+            if (!legacyResult.ok || (legacyResult.exists && !Array.isArray(legacyResult.value))) {
+                this.blockTierListStorage('Older tier list data could not be read. The original data was left untouched.');
+                return;
+            }
+            if (legacyResult.exists && this.currentAccountId) {
+                saved = legacyResult.value;
+                migratedLegacy = true;
+                const legacyActive = STORAGE.read('wot_web_active_tier_list_id');
+                if (!savedActiveId && legacyActive.ok) savedActiveId = legacyActive.value;
             }
         }
 
-        this.tierLists = Array.isArray(saved) ? saved : [];
-        this.activeTierListId = savedActiveId;
-        if (saved === null) {
-            this.tierLists = [{ id: String(Date.now()), name: 'My Tier List', tiers: Object.fromEntries(this.tierNames.map(tier => [tier, []])) }];
-            this.activeTierListId = this.tierLists[0].id;
-        } else if (!this.tierLists.some(list => list.id === this.activeTierListId)) {
-            this.activeTierListId = this.tierLists[0]?.id || null;
-        }
-
+        this.tierListStorageBlocked = false;
+        this.tierListStorageKeyLoaded = listsKey;
+        this.tierListStorageRaw = savedResult.raw;
+        this.tierLists = Array.isArray(saved) ? saved.filter(list => list && typeof list === 'object') : [];
+        this.activeTierListId = savedActiveId === null || savedActiveId === undefined ? null : String(savedActiveId);
+        const usedIds = new Set();
         this.tierLists.forEach(list => {
             if (list.name === 'Moja tier lista') list.name = 'My Tier List';
-            list.tiers ||= {};
-            list.tiers.E = [...new Set([...(list.tiers.E || []), ...(list.tiers.F || [])])];
-            delete list.tiers.F;
-            this.tierNames.forEach(tier => list.tiers[tier] ||= []);
+            list.name = typeof list.name === 'string' ? list.name : '';
+            let id = String(list.id || this.createTierListId());
+            while (usedIds.has(id)) id = this.createTierListId();
+            list.id = id;
+            usedIds.add(id);
+            const oldTiers = list.tiers && typeof list.tiers === 'object' ? list.tiers : {};
+            const assigned = new Set();
+            list.tiers = Object.fromEntries(this.tierNames.map(tier => {
+                const values = Array.isArray(oldTiers[tier]) ? oldTiers[tier] : [];
+                const ids = values.map(Number).filter(id => Number.isSafeInteger(id) && id > 0 && !assigned.has(id));
+                ids.forEach(id => assigned.add(id));
+                return [tier, [...new Set(ids)]];
+            }));
         });
+        if (!this.tierLists.length && !savedResult.exists && !migratedLegacy) {
+            this.tierLists = [{ id: this.createTierListId(), name: 'My Tier List', tiers: Object.fromEntries(this.tierNames.map(tier => [tier, []])) }];
+        }
+        if (!this.tierLists.some(list => list.id === this.activeTierListId)) this.activeTierListId = this.tierLists[0]?.id || null;
 
-        this.persistTierLists();
-        STORAGE.set(activeKey, this.activeTierListId);
+        if (!this.persistTierLists()) return;
+        if (migratedLegacy) {
+            STORAGE.remove('wot_web_tier_lists');
+            STORAGE.remove('wot_web_active_tier_list_id');
+        }
+        if (!STORAGE.set(activeKey, this.activeTierListId)) this.setStatus('Could not save the selected tier list.', 'error');
         this.initTierListFilters();
-        this.persistTierLists();
         await this.refreshTierTankDetails();
+        if (accountId !== this.currentAccountId || this.tierListStorageKeyLoaded !== this.tierListsStorageKey()) return;
         this.populateTierFilters();
         this.renderTierList();
     },
     async refreshTierTankDetails() { if (!this.currentAccountId || !DB.getApiKey()) return; const ids=DB.getAllPlayerTanks(this.currentAccountId).map(r=>r[0]); const missing=DB.getMissingTankIds(ids); for(let i=0;i<missing.length;i+=100){try{const url=`${CONFIG.API_URL}/encyclopedia/vehicles/?application_id=${encodeURIComponent(DB.getApiKey())}&tank_id=${missing.slice(i,i+100).join(',')}&fields=name,tier,type,nation,is_premium,images.big_icon,images.contour_icon`;const res=await fetch(url);if(!res.ok)continue;const data=await res.json();if(data.data)DB.insertTanksDict(data.data)}catch(e){console.warn('Tier list tank details unavailable',e)}} },
+    blockTierListStorage(message){this.tierListStorageBlocked=true;this.tierLists=[];this.activeTierListId=null;this.tierListStorageKeyLoaded=this.tierListsStorageKey();this.tierListStorageRaw=null;this.populateTierFilters();this.renderTierList();this.setStatus(message,'error')},
+    removeTierTankFromList(drag){if(!drag?.sourceTier||this.tierListStorageBlocked||String(this.currentAccountId||'')!==drag.accountId||String(this.activeTierListId||'')!==drag.listId)return;const list=this.activeTierList(),tankId=Number(drag.tankId);if(!list||!Number.isSafeInteger(tankId)||!list.tiers[drag.sourceTier]?.some(id=>Number(id)===tankId))return;this.tierNames.forEach(tier=>{list.tiers[tier]=list.tiers[tier].filter(id=>Number(id)!==tankId)});if(this.persistTierLists())this.renderTierList()},
+    createTierListId(){return globalThis.crypto?.randomUUID?globalThis.crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2,10)}`},
     tierListsStorageKey() { return `wot_web_tier_lists_${this.currentAccountId || 'unassigned'}`; },
     activeTierListStorageKey() { return `wot_web_active_tier_list_id_${this.currentAccountId || 'unassigned'}`; },
-    activeTierList(){return this.tierLists.find(x=>x.id===this.activeTierListId)}, persistTierLists(){STORAGE.set(this.tierListsStorageKey(),this.tierLists)},
+    activeTierList(){return this.tierLists.find(x=>x.id===this.activeTierListId)}, persistTierLists(){if(this.tierListStorageBlocked)return false;const key=this.tierListsStorageKey();if(this.tierListStorageKeyLoaded&&key!==this.tierListStorageKeyLoaded){this.blockTierListStorage('Account changed while tier lists were open. Reload the tier list before saving.');return false}const current=STORAGE.read(key);if(!current.ok||current.raw!==this.tierListStorageRaw){this.blockTierListStorage('Tier list data changed in another tab. Reload before continuing to avoid overwriting it.');return false}if(!STORAGE.set(key,this.tierLists)){this.blockTierListStorage('Could not save tier lists in browser storage. The existing saved data was left untouched.');return false}this.tierListStorageKeyLoaded=key;this.tierListStorageRaw=STORAGE.read(key).raw;return true},
     updateTierListName(name){const list=this.activeTierList();if(!list)return;list.name=name;this.persistTierLists();this.populateTierFilters()},
-    chooseOrRenameTierList(value){const name=value.trim();const existing=this.tierLists.find(list=>list.id!==this.activeTierListId&&(list.name||'Untitled List')===name);if(existing){this.selectTierList(existing.id);return}this.updateTierListName(value)},
-    newTierList(){const l={id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name:'',tiers:Object.fromEntries(this.tierNames.map(t=>[t,[]])),filters:this.defaultTierListFilters()};this.tierLists.push(l);this.activeTierListId=l.id;this.tierListFilters=l.filters;this.persistTierLists();STORAGE.set(this.activeTierListStorageKey(),l.id);this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList();document.getElementById('tierListName').focus()},
-    deleteTierList(){if(!this.activeTierListId)return;this.tierLists=this.tierLists.filter(x=>x.id!==this.activeTierListId);this.activeTierListId=this.tierLists[0]?.id||null;this.persistTierLists();STORAGE.set(this.activeTierListStorageKey(),this.activeTierListId);this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList()},
+    newTierList(){if(this.tierListStorageBlocked)return;const l={id:this.createTierListId(),name:'',tiers:Object.fromEntries(this.tierNames.map(t=>[t,[]])),filters:this.defaultTierListFilters()};this.tierLists.push(l);this.activeTierListId=l.id;this.tierListFilters=l.filters;if(!this.persistTierLists())return;if(!STORAGE.set(this.activeTierListStorageKey(),l.id))this.setStatus('Could not save the selected tier list.','error');this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList();document.getElementById('tierListName').focus()},
+    deleteTierList(){if(this.tierListStorageBlocked||!this.activeTierListId)return;const previous=this.tierLists,previousActiveId=this.activeTierListId;this.tierLists=this.tierLists.filter(x=>x.id!==this.activeTierListId);this.activeTierListId=this.tierLists[0]?.id||null;if(!this.persistTierLists()){if(!this.tierListStorageBlocked){this.tierLists=previous;this.activeTierListId=previousActiveId}return}if(!STORAGE.set(this.activeTierListStorageKey(),this.activeTierListId))this.setStatus('Could not save the selected tier list.','error');this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList()},
     selectTierList(id){if(!this.tierLists.some(list=>list.id===id))return;this.activeTierListId=id;STORAGE.set(this.activeTierListStorageKey(),id);this.loadActiveTierListFilters();this.renderTierList()},
     populateTierFilters(){const input=document.getElementById('tierListName');const active=this.activeTierList();input.value=active?.name||'';input.disabled=!active;this.showTierListOptions(input.value,false)},
-    showTierListOptions(query='',open=true){const input=document.getElementById('tierListName'),options=document.getElementById('tierListOptions'),toggle=document.getElementById('tierListOptionsToggle'),needle=String(query||'').trim().toLowerCase(),matches=this.tierLists.filter(list=>(list.name||'Untitled List').toLowerCase().includes(needle));options.innerHTML=matches.map(list=>'<button type="button" class="tierlist-name-option'+(list.id===this.activeTierListId?' active':'')+'" role="option" aria-selected="'+(list.id===this.activeTierListId)+'" data-tier-list-id="'+this.escapeTierText(list.id)+'">'+this.escapeTierText(list.name||'Untitled List')+'</button>').join('');options.hidden=!open||!matches.length;input.setAttribute('aria-expanded',String(!options.hidden));toggle.setAttribute('aria-expanded',String(!options.hidden))},
+    showTierListOptions(query='',open=true){const input=document.getElementById('tierListName'),options=document.getElementById('tierListOptions'),toggle=document.getElementById('tierListOptionsToggle'),needle=String(query||'').trim().toLowerCase(),matches=this.tierLists.filter(list=>(list.name||'Untitled List').toLowerCase().includes(needle)),counts=new Map();options.innerHTML=matches.map(list=>{const name=list.name||'Untitled List',number=(counts.get(name)||0)+1;counts.set(name,number);const duplicate=this.tierLists.filter(item=>(item.name||'Untitled List')===name).length>1;return '<button type="button" class="tierlist-name-option'+(list.id===this.activeTierListId?' active':'')+'" role="option" aria-selected="'+(list.id===this.activeTierListId)+'" data-tier-list-id="'+this.escapeTierText(list.id)+'">'+this.escapeTierText(name)+(duplicate?' ('+number+')':'')+'</button>'}).join('');options.hidden=!open||!matches.length;input.setAttribute('aria-expanded',String(!options.hidden));toggle.setAttribute('aria-expanded',String(!options.hidden))},
     hideTierListOptions(){const options=document.getElementById('tierListOptions'),input=document.getElementById('tierListName'),toggle=document.getElementById('tierListOptionsToggle');if(!options||!input||!toggle)return;options.hidden=true;input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false')},
     escapeTierText(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))},
     tierTankCard(t,row,tanksDict){const[id,b,w]=row,d=tanksDict[id]||{},n=d.name||'Tank '+id,vehicleTier=CONFIG.TIER_MAP[d.tier]||d.tier||'?',moe=Number(row[10])||0,winRate=b?(w/b*100):0,avgDamage=b?(Number(row[3])||0)/b:0,typeColor=d.is_premium?'#e9b949':'#8b949e',moeLines=moe>0?'<div class="moe-line"></div>'.repeat(moe):'<span class="moe-empty">-</span>';return '<article class="tier-tank-card" draggable="true" data-tank="'+id+'"><img class="tier-tank-icon" src="'+(d.image_big_url||d.image_url||'')+'" alt="Tank icon: '+this.escapeTierText(n)+'" onerror="this.style.display=\'none\'"><div class="tier-tank-heading '+(d.is_premium?'premium-tank-heading':'')+'"><span class="tier-tank-vehicle-tier">'+this.escapeTierText(vehicleTier)+'</span><span class="tier-tank-type">'+this.typeSvg(d.type,typeColor)+'</span><span class="tier-tank-name">'+this.escapeTierText(n)+'</span></div><div class="tier-tank-card-stats"><div class="wr-bar"><div class="wr-fill" style="width:'+winRate+'%;background:'+getWn8Color(Math.round(winRate*40))+'"></div><div class="wr-text"><span class="wr-label">WR:</span>&nbsp;<span class="wr-value">'+winRate.toFixed(1)+'%</span></div></div><div class="tier-tank-detail-card tier-tank-avg-dmg"><span class="tier-tank-stat-title">AVG. DMG:&nbsp;</span><span class="tier-tank-stat-value">'+Math.round(avgDamage).toLocaleString('en-US')+'</span></div><div class="tier-tank-card-stat-row"><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">Battles</div><div class="tier-tank-stat-value">'+b+'</div></div><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">MoE</div><div class="moe-lines moe-'+moe+'">'+moeLines+'</div></div></div></div></article>'},
     renderTierList() {
         const list=this.activeTierList();
-        if(!list){document.getElementById('tierListName').value='';document.getElementById('tierListName').disabled=true;document.getElementById('tierTankPicker').innerHTML='<div class="tierlist-empty">Create a tier list to get started.</div>';document.getElementById('tierListBoard').innerHTML='';document.getElementById('tierListDelete').disabled=true;return;}
+        if(!list){document.getElementById('tierListName').value='';document.getElementById('tierListName').disabled=true;document.getElementById('tierListNew').disabled=this.tierListStorageBlocked;document.getElementById('tierTankPicker').innerHTML='<div class="tierlist-empty">'+(this.tierListStorageBlocked?'Saved tier list data was preserved, but could not be opened. Check the status message above.':'Create a tier list to get started.')+'</div>';document.getElementById('tierListBoard').innerHTML='';document.getElementById('tierListDelete').disabled=true;return;}
+        document.getElementById('tierListNew').disabled=false;
         document.getElementById('tierListName').disabled=false;document.getElementById('tierListDelete').disabled=false;
         document.getElementById('tierListName').value=list.name||'';
         const rows=this.currentAccountId?DB.getAllPlayerTanks(this.currentAccountId):[];
@@ -578,10 +621,11 @@
         picker.innerHTML=matches.length?matches.map(row=>this.tierTankCard('',row,dict)).join(''):'<div class="tierlist-empty">'+(rows.length?'No tanks match the filters.':'Sync an account to load tanks.')+'</div>';
         document.getElementById('tierListBoard').innerHTML=this.tierNames.map(tier=>'<section class="tier-row tier-row-'+tier.toLowerCase()+'" data-drop-tier="'+tier+'"><h2>'+tier+'</h2><div class="tier-row-cards">'+(list.tiers[tier]||[]).map(id=>{const row=rows.find(item=>Number(item[0])===Number(id));return row?this.tierTankCard(tier,row,dict):''}).join('')+'</div></section>').join('');
         picker.dataset.dropTier='';
+        const renderedAccountId=String(this.currentAccountId||''),renderedListId=String(list.id),renderedStorageKey=this.tierListsStorageKey();
         const zones=[picker,...document.querySelectorAll('.tierlist-drop-target, .tier-row')];
         document.querySelectorAll('.tier-tank-card[draggable="true"]').forEach(card=>{
-            card.addEventListener('dragstart',event=>{event.dataTransfer.setData('text/plain',card.dataset.tank);event.dataTransfer.effectAllowed='move';card.classList.add('dragging')});
-            card.addEventListener('dragend',()=>card.classList.remove('dragging'));
+            card.addEventListener('dragstart',event=>{const sourceTier=card.closest('.tier-row')?.dataset.dropTier||null;const drag={accountId:renderedAccountId,listId:renderedListId,tankId:card.dataset.tank,sourceTier};this.activeTierDrag=sourceTier?drag:null;event.dataTransfer.setData('text/plain',JSON.stringify(drag));event.dataTransfer.effectAllowed='move';card.classList.add('dragging')});
+            card.addEventListener('dragend',()=>{if(this.activeTierDrag?.listId===renderedListId)this.activeTierDrag=null;card.classList.remove('dragging')});
         });
         zones.forEach(zone=>{
             zone.addEventListener('dragover',event=>{event.preventDefault();zone.classList.add('drag-over')});
@@ -589,11 +633,18 @@
             zone.addEventListener('drop',event=>{
                 event.preventDefault();
                 zone.classList.remove('drag-over');
-                const id=Number(event.dataTransfer.getData('text/plain'));
+                if(String(this.currentAccountId||'')!==renderedAccountId||String(this.activeTierListId||'')!==renderedListId||this.tierListsStorageKey()!==renderedStorageKey){this.renderTierList();return}
+                const activeList=this.activeTierList();
+                if(!activeList||String(activeList.id)!==renderedListId)return;
+                let dragData;
+                try { dragData=JSON.parse(event.dataTransfer.getData('text/plain')); } catch { return; }
+                if(dragData.accountId!==renderedAccountId||dragData.listId!==renderedListId)return;
+                this.activeTierDrag=null;
+                const id=Number(dragData.tankId);
                 if(!id)return;
-                this.tierNames.forEach(tier=>list.tiers[tier]=list.tiers[tier].filter(item=>Number(item)!==id));
+                this.tierNames.forEach(tier=>activeList.tiers[tier]=activeList.tiers[tier].filter(item=>Number(item)!==id));
                 const target=zone.dataset.dropTier;
-                if(target)list.tiers[target].push(id);
+                if(target)activeList.tiers[target].push(id);
 
                 if(zone.classList.contains('tierlist-drop-target')&&target){
                     const card=document.querySelector('.tier-tank-card.dragging')||document.querySelector(`.tier-tank-card[data-tank="${id}"]`);

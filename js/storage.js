@@ -1,23 +1,42 @@
 const STORAGE = {
-    get(key, defaultValue = null) {
+    read(key) {
         try {
             const raw = localStorage.getItem(key);
-            if (raw === null) return defaultValue;
-            return JSON.parse(raw);
+            if (raw === null) return { ok: true, exists: false, value: null, raw: null };
+            try {
+                return { ok: true, exists: true, value: JSON.parse(raw), raw };
+            } catch (error) {
+                return { ok: false, exists: true, value: null, raw, error };
+            }
         } catch (e) {
-            return defaultValue;
+            return { ok: false, exists: false, value: null, raw: null, error: e };
         }
     },
+    get(key, defaultValue = null) {
+        const result = this.read(key);
+        return result.ok && result.exists ? result.value : defaultValue;
+    },
     set(key, value) {
+        const current = this.read(key);
+        if (!current.ok) {
+            console.error(`Storage write skipped for ${key}: existing data could not be read.`);
+            return false;
+        }
         try {
             localStorage.setItem(key, JSON.stringify(value));
             return true;
         } catch (e) {
+            console.error(`Storage write failed for ${key}.`, e);
             return false;
         }
     },
     remove(key) {
-        localStorage.removeItem(key);
+        try {
+            localStorage.removeItem(key);
+            return true;
+        } catch (e) {
+            return false;
+        }
     },
     clear() {
         const keys = Object.keys(localStorage).filter(k => k.startsWith('wot_web_'));
@@ -80,9 +99,9 @@ const DB = {
         delete players[accountId];
         STORAGE.set(CONFIG.KEYS.PLAYERS, players);
 
-        const tanks = this.getPlayerTanks(accountId) || {};
-        delete tanks[accountId];
-        STORAGE.set(CONFIG.KEYS.PLAYER_TANKS, tanks);
+        const allTanks = STORAGE.get(CONFIG.KEYS.PLAYER_TANKS, {});
+        delete allTanks[accountId];
+        STORAGE.set(CONFIG.KEYS.PLAYER_TANKS, allTanks);
 
         const sessions = STORAGE.get(CONFIG.KEYS.SESSIONS, {});
         delete sessions[accountId];

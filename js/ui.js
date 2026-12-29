@@ -158,8 +158,32 @@
         });
         document.getElementById('tierListNew').addEventListener('click', () => this.newTierList());
         document.getElementById('tierListDelete').addEventListener('click', () => this.deleteTierList());
-        document.getElementById('tierListSelect').addEventListener('change', e => this.selectTierList(e.target.value));
-        document.getElementById('tierListName').addEventListener('input', e => this.updateTierListName(e.target.value));
+        const tierListName = document.getElementById('tierListName');
+        const tierListOptions = document.getElementById('tierListOptions');
+        const tierListOptionsToggle = document.getElementById('tierListOptionsToggle');
+        tierListName.addEventListener('focus', () => this.showTierListOptions());
+        tierListName.addEventListener('input', e => this.showTierListOptions(e.target.value));
+        tierListName.addEventListener('change', e => { this.chooseOrRenameTierList(e.target.value); this.hideTierListOptions(); });
+        tierListName.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { this.hideTierListOptions(); return; }
+            if (e.key === 'ArrowDown' && tierListOptions.hidden) { e.preventDefault(); this.showTierListOptions(); return; }
+            if (e.key === 'Enter' && !tierListOptions.hidden) {
+                const exact = this.tierLists.find(list => (list.name || 'Untitled List') === tierListName.value.trim());
+                if (exact) { e.preventDefault(); this.selectTierList(exact.id); this.hideTierListOptions(); }
+            }
+        });
+        tierListOptionsToggle.addEventListener('mousedown', e => e.preventDefault());
+        tierListOptionsToggle.addEventListener('click', () => tierListOptions.hidden ? this.showTierListOptions() : this.hideTierListOptions());
+        tierListOptions.addEventListener('mousedown', e => e.preventDefault());
+        tierListOptions.addEventListener('click', e => {
+            const option = e.target.closest('[data-tier-list-id]');
+            if (!option) return;
+            this.selectTierList(option.dataset.tierListId);
+            this.hideTierListOptions();
+        });
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.tierlist-name-picker')) this.hideTierListOptions();
+        });
         document.getElementById('tierListBattlesSort').addEventListener('click', () => this.toggleTierListSort());
         document.getElementById('tankTableBody').addEventListener('click', e => {
             const starDiv = e.target.closest('.stars');
@@ -206,10 +230,14 @@
         const tierListFilterToggleBtn = document.getElementById('tierListFilterToggleBtn');
         const tierListFilterContent = document.getElementById('tierListFilterContent');
         tierListFilterToggleBtn.addEventListener('click', () => {
-            const isExpanded = tierListFilterContent.classList.toggle('expanded');
+            const controls = document.getElementById('tierListControls');
+            const isExpanded = controls.classList.toggle('is-collapsed') === false;
+            tierListFilterContent.classList.toggle('expanded', isExpanded);
             tierListFilterToggleBtn.setAttribute('aria-expanded', isExpanded);
+            tierListFilterToggleBtn.setAttribute('aria-label', isExpanded ? 'Hide tank selection controls' : 'Show tank selection controls');
             tierListFilterToggleBtn.querySelector('.hamburger-icon').style.display = isExpanded ? 'none' : 'block';
             tierListFilterToggleBtn.querySelector('.close-icon').style.display = isExpanded ? 'block' : 'none';
+            tierListFilterToggleBtn.querySelector('.filter-toggle-text').textContent = isExpanded ? 'Hide tank selection' : 'Show tank selection';
         });
         document.getElementById('tierTankSearch').addEventListener('input', e => {
             this.tierListFilters.search = e.target.value;
@@ -512,18 +540,20 @@
     tierListsStorageKey() { return `wot_web_tier_lists_${this.currentAccountId || 'unassigned'}`; },
     activeTierListStorageKey() { return `wot_web_active_tier_list_id_${this.currentAccountId || 'unassigned'}`; },
     activeTierList(){return this.tierLists.find(x=>x.id===this.activeTierListId)}, persistTierLists(){STORAGE.set(this.tierListsStorageKey(),this.tierLists)},
-    updateTierListName(name){const list=this.activeTierList();if(!list)return;list.name=name;this.persistTierLists();const select=document.getElementById('tierListSelect');const option=select.options[select.selectedIndex];if(option)option.textContent=name.trim()||'Untitled List'},
+    updateTierListName(name){const list=this.activeTierList();if(!list)return;list.name=name;this.persistTierLists();this.populateTierFilters()},
+    chooseOrRenameTierList(value){const name=value.trim();const existing=this.tierLists.find(list=>list.id!==this.activeTierListId&&(list.name||'Untitled List')===name);if(existing){this.selectTierList(existing.id);return}this.updateTierListName(value)},
     newTierList(){const l={id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name:'',tiers:Object.fromEntries(this.tierNames.map(t=>[t,[]])),filters:this.defaultTierListFilters()};this.tierLists.push(l);this.activeTierListId=l.id;this.tierListFilters=l.filters;this.persistTierLists();STORAGE.set(this.activeTierListStorageKey(),l.id);this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList();document.getElementById('tierListName').focus()},
     deleteTierList(){if(!this.activeTierListId)return;this.tierLists=this.tierLists.filter(x=>x.id!==this.activeTierListId);this.activeTierListId=this.tierLists[0]?.id||null;this.persistTierLists();STORAGE.set(this.activeTierListStorageKey(),this.activeTierListId);this.populateTierFilters();this.loadActiveTierListFilters();this.renderTierList()},
     selectTierList(id){if(!this.tierLists.some(list=>list.id===id))return;this.activeTierListId=id;STORAGE.set(this.activeTierListStorageKey(),id);this.loadActiveTierListFilters();this.renderTierList()},
-    populateTierFilters(){const s=document.getElementById('tierListSelect');s.innerHTML=this.tierLists.map(l=>'<option value="'+l.id+'">'+this.escapeTierText(l.name||'Untitled List')+'</option>').join('');s.value=this.activeTierListId},
+    populateTierFilters(){const input=document.getElementById('tierListName');const active=this.activeTierList();input.value=active?.name||'';input.disabled=!active;this.showTierListOptions(input.value,false)},
+    showTierListOptions(query='',open=true){const input=document.getElementById('tierListName'),options=document.getElementById('tierListOptions'),toggle=document.getElementById('tierListOptionsToggle'),needle=String(query||'').trim().toLowerCase(),matches=this.tierLists.filter(list=>(list.name||'Untitled List').toLowerCase().includes(needle));options.innerHTML=matches.map(list=>'<button type="button" class="tierlist-name-option'+(list.id===this.activeTierListId?' active':'')+'" role="option" aria-selected="'+(list.id===this.activeTierListId)+'" data-tier-list-id="'+this.escapeTierText(list.id)+'">'+this.escapeTierText(list.name||'Untitled List')+'</button>').join('');options.hidden=!open||!matches.length;input.setAttribute('aria-expanded',String(!options.hidden));toggle.setAttribute('aria-expanded',String(!options.hidden))},
+    hideTierListOptions(){const options=document.getElementById('tierListOptions'),input=document.getElementById('tierListName'),toggle=document.getElementById('tierListOptionsToggle');if(!options||!input||!toggle)return;options.hidden=true;input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false')},
     escapeTierText(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))},
-    tierTankCard(t,row,tanksDict){const[id,b,w]=row,d=tanksDict[id]||{},n=d.name||'Tank '+id,vehicleTier=CONFIG.TIER_MAP[d.tier]||d.tier||'?',moe=Number(row[10])||0,winRate=b?(w/b*100):0,typeColor=d.is_premium?'#e9b949':'#8b949e',moeLines=moe>0?'<div class="moe-line"></div>'.repeat(moe):'<span class="moe-empty">-</span>';return '<article class="tier-tank-card" draggable="true" data-tank="'+id+'"><img class="tier-tank-icon" src="'+(d.image_big_url||d.image_url||'')+'" alt="Tank icon: '+this.escapeTierText(n)+'" onerror="this.style.display=\'none\'"><div class="tier-tank-heading '+(d.is_premium?'premium-tank-heading':'')+'"><span class="tier-tank-vehicle-tier">'+this.escapeTierText(vehicleTier)+'</span><span class="tier-tank-type">'+this.typeSvg(d.type,typeColor)+'</span><span class="tier-tank-name">'+this.escapeTierText(n)+'</span></div><div class="tier-tank-card-stats"><div class="wr-bar"><div class="wr-fill" style="width:'+winRate+'%;background:'+getWn8Color(Math.round(winRate*40))+'"></div><div class="wr-text">WR '+winRate.toFixed(1)+'%</div></div><div class="tier-tank-card-stat-row"><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">Battles</div><div class="tier-tank-stat-value">'+b+'</div></div><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">MoE</div><div class="moe-lines moe-'+moe+'">'+moeLines+'</div></div></div></div></article>'},
+    tierTankCard(t,row,tanksDict){const[id,b,w]=row,d=tanksDict[id]||{},n=d.name||'Tank '+id,vehicleTier=CONFIG.TIER_MAP[d.tier]||d.tier||'?',moe=Number(row[10])||0,winRate=b?(w/b*100):0,avgDamage=b?(Number(row[3])||0)/b:0,typeColor=d.is_premium?'#e9b949':'#8b949e',moeLines=moe>0?'<div class="moe-line"></div>'.repeat(moe):'<span class="moe-empty">-</span>';return '<article class="tier-tank-card" draggable="true" data-tank="'+id+'"><img class="tier-tank-icon" src="'+(d.image_big_url||d.image_url||'')+'" alt="Tank icon: '+this.escapeTierText(n)+'" onerror="this.style.display=\'none\'"><div class="tier-tank-heading '+(d.is_premium?'premium-tank-heading':'')+'"><span class="tier-tank-vehicle-tier">'+this.escapeTierText(vehicleTier)+'</span><span class="tier-tank-type">'+this.typeSvg(d.type,typeColor)+'</span><span class="tier-tank-name">'+this.escapeTierText(n)+'</span></div><div class="tier-tank-card-stats"><div class="wr-bar"><div class="wr-fill" style="width:'+winRate+'%;background:'+getWn8Color(Math.round(winRate*40))+'"></div><div class="wr-text"><span class="wr-label">WR:</span>&nbsp;<span class="wr-value">'+winRate.toFixed(1)+'%</span></div></div><div class="tier-tank-detail-card tier-tank-avg-dmg"><span class="tier-tank-stat-title">AVG. DMG:&nbsp;</span><span class="tier-tank-stat-value">'+Math.round(avgDamage).toLocaleString('en-US')+'</span></div><div class="tier-tank-card-stat-row"><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">Battles</div><div class="tier-tank-stat-value">'+b+'</div></div><div class="tier-tank-detail-card"><div class="tier-tank-stat-title">MoE</div><div class="moe-lines moe-'+moe+'">'+moeLines+'</div></div></div></div></article>'},
     renderTierList() {
         const list=this.activeTierList();
-        if(!list){document.getElementById('tierListName').value='';document.getElementById('tierTankPicker').innerHTML='<div class="tierlist-empty">Create a tier list to get started.</div>';document.getElementById('tierListBoard').innerHTML='';document.getElementById('tierListSelect').disabled=true;document.getElementById('tierListDelete').disabled=true;return;}
-        document.getElementById('tierListSelect').disabled=false;document.getElementById('tierListDelete').disabled=false;
-        document.getElementById('tierListSelect').value=list.id;
+        if(!list){document.getElementById('tierListName').value='';document.getElementById('tierListName').disabled=true;document.getElementById('tierTankPicker').innerHTML='<div class="tierlist-empty">Create a tier list to get started.</div>';document.getElementById('tierListBoard').innerHTML='';document.getElementById('tierListDelete').disabled=true;return;}
+        document.getElementById('tierListName').disabled=false;document.getElementById('tierListDelete').disabled=false;
         document.getElementById('tierListName').value=list.name||'';
         const rows=this.currentAccountId?DB.getAllPlayerTanks(this.currentAccountId):[];
         const dict=DB.getTanksDict(), assigned=new Set(Object.values(list.tiers).flat().map(Number));

@@ -43,3 +43,13 @@ Web application for World of Tanks statistics running in your browser.
 
 - **Can't decide what to play?** Let the tank picker choose a random favourite for your next battle.
 ![WoT Stats Assistant Screenshot](screenshots/screenshot4.png)
+
+## ⚖️ Legal Notice
+
+All graphics, logos and data are the property of **Wargaming.net**. This project is **non-commercial** and created **for fun and personal enjoyment only**.
+
+---
+
+## 👨‍💻 Author
+
+[Mateusz Machowina – © 2026](https://github.com/MateuszMachowina)
